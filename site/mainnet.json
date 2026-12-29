@@ -1,0 +1,111 @@
+{
+  "chainId": "gonka-mainnet",
+  "rest": [
+    "https://node1.gonka.ai:8443/chain-api",
+    "https://node2.gonka.ai:8443/chain-api",
+    "https://rpc.gonka.gg/chain-api"
+  ],
+  "rpc": "https://node1.gonka.ai:8443/chain-rpc/",
+  "market": {
+    "address": "gonka1ntmyzs6ehtz0fytcx5lc2qxgkcn3yvdec5cs6maza2j2dzzsn86sw6r8zv",
+    "codeId": 131,
+    "vaultChecksum": "ed2628fac9d6ba77781a2afb9b81c38111bea1dee31b02ea021240bbf092ef7c",
+    "config": {
+      "denom": "ngonka",
+      "vault_code_id": 128,
+      "vesting_epochs": 180,
+      "keeper_bps": 0,
+      "keeper_cap": "0",
+      "min_payout": "1000000000",
+      "fee_address": "gonka1gnufxhr3gexhlz4pd48ll429rmzr9g38nnfu3v",
+      "fee_bps": 10,
+      "fee_min": "100000000",
+      "interface_fee_max_bps": 290,
+      "buy_guards": true,
+      "fixed_term": true
+    }
+  },
+  "earlier": [{
+    "address": "gonka19s9v30868s5hxjcuquwzmvjaftvcl43m4fx8v3hjgm3u6v4wg8hsuhrwnj",
+    "codeId": 129,
+    "vaultChecksum": "ed2628fac9d6ba77781a2afb9b81c38111bea1dee31b02ea021240bbf092ef7c",
+    "config": {
+      "denom": "ngonka",
+      "vault_code_id": 128,
+      "vesting_epochs": 180,
+      "keeper_bps": 0,
+      "keeper_cap": "0",
+      "min_payout": "1000000000",
+      "fee_address": "gonka1gnufxhr3gexhlz4pd48ll429rmzr9g38nnfu3v",
+      "fee_bps": 10,
+      "fee_min": "100000000",
+      "interface_fee_max_bps": 290
+    }
+  }],
+  "epochHours": 23.2,
+  "epochBlocks": 15391,
+  "vesting": 180,
+  "gas": {
+    "wasmPrice": 1000,
+    "plainPrice": 1,
+    "factor": 1.25,
+    "large": [1.1, 50000],
+    "extra": 60000,
+    "max": 10000000,
+    "base": 56600,
+    "use": {
+      "create_slots": [92000, 126500],
+      "recipients": [15500, 8400],
+      "activate": [119700, 0],
+      "buy": [223100, 0],
+      "claim": [221000, 0],
+      "withdraw_unsold": [208300, 0],
+      "set_rate": [104700, 0],
+      "set_for_sale": [103300, 0],
+      "set_delivery": [98200, 0]
+    },
+    "limit": {
+      "create_slots": [142500, 190500],
+      "recipients": [120000, 15000],
+      "activate": [285000, 0],
+      "buy": [438000, 0],
+      "claim": [435000, 0],
+      "withdraw_unsold": [415000, 0],
+      "set_rate": [260000, 0],
+      "set_for_sale": [260000, 0],
+      "set_delivery": [260000, 0]
+    }
+  },
+  "keepForFees": "1000000000",
+  "pageSize": 100,
+  "refreshSeconds": 45,
+  "guardBlocks": 40,
+  "maxBuys": 10,
+  "explorer": {
+    "tx": "https://gonka.gg/transactions/",
+    "address": "https://gonka.gg/address/"
+  },
+  "contractSource": "https://github.com/DmitriyVoronov00/vestswap-contracts",
+  "audit": { "ru": "https://github.com/rdp4by/vest-market/blob/main/audit/AUDIT.md", "en": "https://github.com/rdp4by/vest-market/blob/main/audit/AUDIT.en.md" },
+  "siteSource": { "ru": "https://github.com/rdp4by/vest-market", "en": "https://github.com/rdp4by/vest-market/blob/main/README.en.md" },
+  "siteUrl": "https://vest.gonkamarket.eth.limo",
+  "keplrChain": {
+    "chainId": "gonka-mainnet",
+    "chainName": "Gonka",
+    "rpc": "https://rpc.gonka.gg/key/keplr/chain-rpc/",
+    "rest": "https://rpc.gonka.gg/key/keplr/chain-api/",
+    "bip44": { "coinType": 1200 },
+    "bech32Config": {
+      "bech32PrefixAccAddr": "gonka",
+      "bech32PrefixAccPub": "gonkapub",
+      "bech32PrefixValAddr": "gonkavaloper",
+      "bech32PrefixValPub": "gonkavaloperpub",
+      "bech32PrefixConsAddr": "gonkavalcons",
+      "bech32PrefixConsPub": "gonkavalconspub"
+    },
+    "currencies": [{ "coinDenom": "GNK", "coinMinimalDenom": "ngonka", "coinDecimals": 9 }],
+    "feeCurrencies": [{ "coinDenom": "GNK", "coinMinimalDenom": "ngonka", "coinDecimals": 9, "gasPriceStep": { "low": 1, "average": 1.5, "high": 2 } }],
+    "stakeCurrency": { "coinDenom": "GNK", "coinMinimalDenom": "ngonka", "coinDecimals": 9 },
+    "features": ["cosmwasm"]
+  }
+}

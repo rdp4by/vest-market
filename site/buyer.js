@@ -1,0 +1,368 @@
+/* Роль «Покупатель»: форма покупки, мои покупки, все предложения.
+ * Что даёт каркас - в начале app.js, счёт денег - в market.js, порции берутся из расписания ящика: срок по счёту контракта бывает не настоящим. */
+(function () {
+  'use strict';
+  if (!App.S) return; // страница открыта внутри чужой, каркас её уже закрыл
+  const { $, S, cfg, net, put } = App, C = VestCore, M = VestMarket, CENT = C.UNIT / 100n;
+  const most = (...kinds) => Math.floor(cfg.gas.max / kinds.reduce((sum, k) => sum + cfg.gas.limit[k][0], 0)); // больше наград в одну транзакцию не помещается
+  const MOST_CLAIMS = most('claim'), MOST_RETURNS = most('claim', 'set_delivery');
+  const PHONE = matchMedia('(max-width:820px)');
+
+  let by = 'bSpend';   // поле, в котором пишут; второе считается
+  let picked = null;   // номер выбранной награды; null - подбор из всех
+  let chip = '';       // что сейчас написано на выбранном
+  let more = false;    // форма открыта поверх покупок
+  let all = false;     // таблица предложений раскрыта целиком
+  let several = false; // на рынке не один майнер
+  let pool = [];       // из чего подбираем
+  let waiting = true;  // подбирать пока не из чего: ответ сети ещё идёт
+  let plan = null;     // покупка, которую видит человек; null - купить нельзя
+  let worth = [];      // покупки, из которых есть смысл забирать
+
+  /* ---------- мелочи ---------- */
+  const sum = (list, f) => list.reduce((s, x) => s + f(x), 0n);
+  /* Сколько человек отдаёт - вверх до сотых: на экране не меньше, чем спишется */
+  const cost = (v) => C.formatGnk(v + CENT - 1n, 2);
+  /* В поле - без запятых между тысячами: с ними английское число нельзя дописать */
+  const field = (s) => cfg.lang === 'ru' ? s : s.replace(/,/g, '');
+  /* День, когда придёт порция i. Нулевая - ближайшая, до неё toUnlock блоков. */
+  const dayOf = (i) => App.day(i + S.epoch.toUnlock / S.epoch.len);
+
+  /* ---------- порции ---------- */
+  /* Контракт помнит один срок на всю награду и считает её порции равными. Как они придут на самом деле, знает только расписание ящика (flows).
+   * Купить без него нельзя. А в таблице, пока оно в пути, ровной по полям слота награде хватает счёта контракта. */
+  const even = (slot) => slot.end === slot.opened + cfg.vesting && slot.opened - slot.epoch <= 2 && !slot.extra;
+  const asked = new Set();
+  const ask = (slot) => { asked.add(slot.vault); App.schedule(slot.vault); };
+  const askNext = (slots) => slots.filter((s) => s.locked && !s.flows).slice(0, 3).forEach(ask); // по три: узлы не любят много запросов сразу
+  function real(slot) {
+    if (!even(slot)) ask(slot);
+    /* Порция эпохи уже пришла, а номер её ещё прежний: показываем цену для n - 1, по которой и будем платить (orders) */
+    const s = S.epoch.window ? { ...slot, n: Math.max(1, slot.n - 1) } : slot, list = asked.has(s.vault) && App.schedule(s.vault);
+    return list && list.length ? M.withFlows(s, list) : s;
+  }
+  const known = (slot) => !!slot.flows || even(slot);
+  /* Номер последней порции; -1 - ждать больше нечего */
+  const lastIn = (flows) => flows.findLastIndex((x) => x > 0n);
+  const lastOf = (slot) => slot.flows ? lastIn(slot.flows) : slot.n - 1;
+
+  /* ---------- показ ---------- */
+  function draw() {
+    const me = S.key && S.key.address, mine = purchases(), onSale = (S.slots || []).filter((s) => !s.old && s.opened != null && s.forSale && s.free && s.locked);
+    const offers = M.offers(onSale.map(real), null, cfg).sort((a, b) => known(b) - known(a)); // чью доходность ещё не знаем - в конец
+    const active = mine.some((p) => p.coming || pays(p)), form = more || !active;
+    if (picked && S.slots && !S.busy && !offers.some((o) => o.id === picked && o.miner !== me)) {
+      picked = null; App.say('bSay', 'Выбранная награда больше не продаётся. Подбор снова из всех');
+    }
+    const others = offers.filter((o) => o.miner !== me), ready = others.filter(known), good = ready.filter((o) => o.apr > 0);
+    pool = picked ? ready.filter((o) => o.id === picked) : good.length ? good : ready; // убыточное - только если выбрали его или другого нет
+    waiting = !S.slots || !pool.length && others.length > 0;
+    plan = null;
+    several = new Set(S.slots && S.slots.map((s) => s.miner)).size > 1;
+    App.show('bForm', form); App.show('bHave', !form); App.show('bBack', active);
+    if (form) drawForm(offers); else drawHave(mine);
+    const listed = active ? !form && mine.length > 1 : mine.length > 0; /* всё получено - таблица остаётся, иначе покупка пропала бы с глаз */
+    App.show('bMine', listed);
+    App.table('bMineList', MINE, listed ? mine : [], '');
+    drawOffers(offers, me);
+  }
+
+  function drawForm(offers) {
+    const [best] = M.usual(pool), typed = $(by).value.trim(), want = C.parseGnk(typed), other = by === 'bSpend' ? 'bGet' : 'bSpend';
+    const found = want && best ? M.plan(pool, by === 'bSpend' ? { spend: want } : { nominal: want }, cfg) : null;
+    const why = reason(offers, typed, want, found), seen = plan = found && !miss(found, want) ? found : null;
+    /* Шкала и срок - по порциям этой покупки, а пока суммы нет - лучшего предложения. wait - расписание ещё в пути, и сказать пока нечего */
+    const from = seen ? seen.picks.map((p) => p.slot) : best ? [best] : [], wait = waiting || !from.every((s) => s.flows);
+    from.forEach(ask);
+    const flows = seen ? seen.flows : best ? M.portions(best, best.free) : [], last = lastIn(flows);
+    App.rays('bRays', wait ? Array(cfg.vesting).fill({ h: 0.5 }) : beams(flows));
+    const none = !best && !waiting; // покупать нечего: вместо чисел - причина
+    App.big('bBig', wait ? '…' : seen ? App.pct(seen.apr) : !best ? '' : best.apr > 0 ? put('до {x}', { x: App.pct(best.apr) }) : picked ? App.pct(best.apr) : '');
+    App.text('bUnder', none ? why : wait || seen || picked || best.apr > 0 ? 'годовых после комиссий' : 'Выгодных предложений сейчас нет');
+    App.text('bFrom', best ? 'Сегодня' : ''); App.text('bEnd', !best ? '' : wait ? '…' : dayOf(last));
+
+    const name = picked && best ? put('Награда эпохи {n}', { n: best.epoch }) : '';
+    if (name !== chip) App.chip('bPicked', chip = name, () => { change(() => { picked = null; }); if (!PHONE.matches) $(by).focus(); });
+    $('bSpend').readOnly = $('bGet').readOnly = S.busy; // что подписывают, то и на экране
+    $(other).value = !seen ? '' : field(by === 'bSpend' ? C.formatGnk(seen.nominal) : cost(seen.spend));
+    App.show('bPurse', !!S.key);
+    App.text('bBalance', S.me ? put('На кошельке {x}', { x: App.gnk(S.me.balance) }) : '');
+    App.show('bMax', !!S.me && !!best && S.me.balance > BigInt(cfg.keepForFees));
+    App.text('bTerm', !best ? '' : wait ? '…' : put(C.plural(last + 1, 'за {n} эпоху, до {day}', 'за {n} эпохи, до {day}', 'за {n} эпох, до {day}'), { n: last + 1, day: dayOf(last) }));
+    App.show('bFinal', !!best);
+
+    const n = seen ? seen.picks.length : 0, off = seen ? 1 - Number(seen.spend - seen.fee) / Number(seen.nominal) : best ? M.discount(best.rate, best.n) : null;
+    $('bRows').replaceChildren(...none ? [] : [
+      App.row(n > 1 ? put('Из {n} наград', { n }) : 'Из награды', App.el('span', {}, n ? epochsOf(seen.picks) : '—')),
+      App.row('Скидка', off == null ? '—' : App.pct(off * 100)),
+      App.row('Комиссия рынка, уже в сумме', seen ? App.fee(seen.fee) : '—'),
+      App.row('Забирать выгоднее', seen ? pace(seen) : '—'),
+      App.row('Комиссия сети, с выводами', seen ? '≈\u00a0' + App.fee(seen.network) : '—'),
+      App.row('Прибыль', seen ? '≈\u00a0' + App.plus(seen.profit) : '—')]);
+    if (seen && seen.profit <= 0n) $('bRows').lastChild.className = 'bad'; // слова об убытке стоят под кнопкой, в низком окне их не видно
+    const to = seen && S.me ? route(seen.picks, S.me.positions, S.key.address) : null;
+    if (to) $('bRows').append(App.row('Порции придут на', App.el('span', { class: 'bTo' }, put(to.all ? 'другой адрес, {to}' : 'ваш адрес, но {y} — на другой, {to}', to))));
+    /* Подбор бывает на 1 % меньше набранного: тогда сумма стоит на самой кнопке */
+    const less = seen && (want - (by === 'bSpend' ? seen.spend : seen.nominal)) * 500n > want;
+    App.button('bGo', why || (!less ? 'Купить' : by === 'bSpend' ? put('Купить за {x} GNK', { x: cost(seen.spend) }) : put('Купить {x}', { x: App.vgnk(seen.nominal) })), !why);
+    /* Без кошелька кнопка зовёт его подключить, поэтому причина стоит под ней */
+    const note = why ? (!S.key && typed ? why : '') : seen.profit <= 0n ? costly(seen) : '';
+    App.text('bNote', note); App.show('bNote', !!note);
+  }
+  /* Как часто забирать, чтобы вышли показанные годовые */
+  function pace({ times, flows }) {
+    const n = Math.round((lastIn(flows) + 1) / times.length);
+    return times.length < 2 ? 'один раз в конце' : n < 2 ? 'каждую эпоху' : put(C.plural(n, 'раз в {n} эпоху', 'раз в {n} эпохи', 'раз в {n} эпох'), { n });
+  }
+  /* Насколько подбор не тот, что просили: 1 - меньше, -1 - больше, 0 - тот */
+  function miss(found, want) {
+    if (!found.picks.length) return 1; // 0,01 GNK ближе к нулю, чем CENT, но купить тут нечего
+    const got = by === 'bSpend' ? found.spend : found.nominal;
+    return got + CENT < want && got * 100n < want * 99n ? 1 : got * 100n > want * 101n ? -1 : 0; // CENT: названное на кнопке округлено вверх до сотой
+  }
+  /* Почему купить нельзя; '' - можно */
+  function reason(offers, typed, want, found) {
+    if (waiting) return 'Загружаю…';
+    if (!pool.length) return offers.length ? 'Свою награду купить нельзя' : 'Сейчас ничего не продаётся';
+    if (!typed || want === 0n) return 'Введите сумму';
+    if (want == null) return 'Проверьте сумму';
+    const n = found.picks.length, off = miss(found, want);
+    if (!n || off < 0) return put('Не меньше {x} GNK', { x: cost(n ? found.nominal : least()) });
+    if (off) {
+      /* Меньше, чем просили: либо больше не купить, либо остаток суммы меньше наименьшей покупки в остальных наградах */
+      const most = M.plan(pool, { spend: sum(pool, (o) => M.total(o.locked, o.n, o.rate, o.free, cfg)) }, cfg), gap = most.spend * 99n > found.spend * 100n;
+      return put(gap ? 'Ближайшая сумма {x} GNK' : picked ? 'В этой награде осталось на {x} GNK'
+        : n === cfg.maxBuys && n < pool.length ? 'За один раз не больше чем на {x} GNK' : 'В продаже только на {x} GNK', { x: cost(by === 'bGet' ? found.nominal : found.spend) });
+    }
+    if (!S.key) return '';
+    /* Расписание неровной награды ещё в пути: она может оказаться выгоднее */
+    if (!picked && offers.some((o) => !even(o) && !App.schedule(o.vault))) return 'Загружаю…';
+    if (!S.me || !found.picks.every((p) => p.slot.flows)) return 'Загружаю…';
+    if (found.spend > S.me.balance) return 'Не хватает GNK';
+    return found.spend + found.reserve > S.me.balance ? 'Не хватает GNK на комиссию сети' : ''; // и на вывод: без GNK порции не забрать
+  }
+  /* Самая маленькая покупка: 0,1 % награды или весь её остаток */
+  const least = () => pool.map((o) => M.total(o.locked, o.n, o.rate, Math.min(o.free, M.MIN_BUY), cfg)).reduce((a, x) => x < a ? x : a);
+  /* Граница - в том поле, где пишут */
+  const costly = (p) => p.breakEven > p.spend ? put('Комиссии больше скидки. Выгодно от {x} GNK', { x: C.formatGnk((by === 'bSpend' ? p.breakEven : M.plan(pool, { spend: p.breakEven }, cfg).nominal) + C.UNIT / 10n - 1n, 1) }) : 'Комиссии больше скидки';
+  /* Адрес получения у покупателя один на всю награду. На другом сайте в неё могли вписать чужой, и новая покупка в ней пойдёт туда же.
+   * Сколько GNK уйдёт на другой адрес, все ли и куда. null - все порции придут на этот кошелёк. */
+  function route(picks, positions, me) {
+    const home = (p) => positions.find((x) => x.slotId === p.slot.id)?.recipient || me, away = picks.filter((p) => home(p) !== me);
+    return away.length ? { all: away.length === picks.length, y: App.vgnk(sum(away, (p) => p.nominal)), to: App.list(new Set(away.map(home))) } : null;
+  }
+  /* «эпохи 501», «эпох 501, 500 и других» */
+  function epochsOf(picks) {
+    const list = [...new Set(picks.map((p) => p.slot.epoch))];
+    if (list.length === 1) return put('эпохи {n}', { n: list[0] });
+    return list.length > 3 ? put('эпох {list} и других', { list: App.list(list.slice(0, 2)) }) : put('эпох {list}', { list: App.list(list) });
+  }
+  function beams(flows) {
+    const most = flows.reduce((a, x) => Math.max(a, Number(x)), 1);
+    return Array.from({ length: Math.max(cfg.vesting, flows.length) }, (_, i) => flows[i] ? { h: Number(flows[i]) / most } : { h: 0.1, c: 'none' });
+  }
+
+  /* ---------- мои покупки ---------- */
+  /* Вывод дешевле своей комиссии только тратит GNK: такие суммы копятся дальше */
+  const pays = (p) => p.claimable > M.about('claim', 1, cfg);
+  /* coming - ещё заперто, last - номер последней порции */
+  function purchases() {
+    if (!S.slots || !S.me) return [];
+    const slots = new Map(S.slots.map((s) => [s.id, s]));
+    return S.me.positions.filter((p) => slots.has(p.slotId)).map((p) => {
+      const slot = real(slots.get(p.slotId));
+      return { ...p, key: p.slotId, slot, coming: M.nominal(slot.locked, p.shares), last: slot.locked ? lastOf(slot) : -1 };
+    }).sort((a, b) => b.last - a.last || b.slotId - a.slotId);
+  }
+  const lastDay = (p) => !p.coming ? 'уже пришла' : p.slot.flows ? dayOf(p.last) : '…';
+  function drawHave(mine) {
+    const ready = sum(mine, (p) => p.claimable), coming = sum(mine, (p) => p.coming), got = sum(mine, (p) => p.received);
+    askNext(mine.map((p) => p.slot));
+    let most = MOST_CLAIMS; while (most > 1 && M.about('claim', most, cfg) > S.me.balance) most--; /* столько наград, сколько оплатит кошелёк: остальные - следующим нажатием. Сначала то, что придёт самому человеку */
+    worth = mine.filter(pays).sort((a, b) => (b.recipient === S.key.address) - (a.recipient === S.key.address) || (b.claimable > a.claimable ? 1 : -1)).slice(0, most);
+    /* то, что «Забрать» не тронет: у идущих покупок накопится ещё, у закончившихся - уже нет */
+    const take = sum(worth, (p) => p.claimable), left = (on) => sum(mine.filter((p) => !pays(p) && !!p.coming === on), (p) => p.claimable);
+
+    App.rays('bRays', slices([[got, 'got'], [ready, 'ready'], [coming, 'wait']]));
+    App.big('bBig', C.formatGnk(worth.length ? sum(mine.filter(pays), (p) => p.claimable) : ready)); App.text('bUnder', worth.length ? 'GNK можно забрать' : 'GNK накопилось');
+    App.text('bFrom', ''); App.text('bEnd', lastDay(mine[0]));
+    $('bHaveRows').replaceChildren(...[
+      App.row('Придёт порциями', App.gnk(coming), 'wait'),
+      App.row('Получено порциями', App.gnk(got), 'got'),
+      App.row('Последняя порция', lastDay(mine[0])),
+      worth.length && left(true) ? App.row('Ещё копится', App.gnk(left(true))) : null,
+      worth.length && left(false) ? App.row('Меньше комиссии сети', App.gnk(left(false))) : null,
+      worth.length ? App.row('Комиссия сети', '≈\u00a0' + App.fee(M.about('claim', worth.length, cfg))) : null].filter(Boolean));
+    App.button('bTake', worth.length ? put('Забрать {x}', { x: App.gnk(take) }) : opens(mine), worth.length > 0);
+    const others = [...new Set(mine.map((p) => p.recipient))].filter((a) => a !== S.key.address);
+    App.text('bOther', others.length ? put(mine.some((p) => p.recipient === S.key.address) ? 'Часть GNK приходит на другой адрес: {list}' : 'GNK приходят на другой адрес: {list}', { list: App.list(others) }) : ''); App.show('bOther', others.length > 0);
+    App.show('bHome', others.length > 0); App.button('bHome', 'Вернуть на мой кошелёк');
+  }
+  /* Лучи по долям: получено, можно забрать, заперто. Даже малая часть видна хотя бы одним лучом. */
+  function slices(parts) {
+    const some = parts.filter(([v]) => v), whole = Number(sum(some, ([v]) => v)), list = [];
+    let upTo = 0;
+    some.forEach(([v, c], i) => {
+      upTo += Number(v);
+      const end = Math.min(180 - (some.length - 1 - i), Math.max(list.length + 1, Math.round(upTo / whole * 180)));
+      while (list.length < end) list.push({ h: c === 'ready' ? 1 : 0.72, c });
+    });
+    return list;
+  }
+  /* Забирать пока нечего или дороже, чем накопилось: на закрытой кнопке - когда это изменится */
+  function opens(mine) {
+    const first = Math.min(...mine.map((p) => M.paysIn(p, cfg)).filter((i) => i > 0)), hours = S.epoch.toUnlock / S.epoch.len * cfg.epochHours;
+    if (first === Infinity) return 'Меньше комиссии сети';
+    if (first > 1) return put('Забрать можно будет {day}', { day: dayOf(first - 1) });
+    return hours < 1.5 ? put('Забрать можно через {n} мин', { n: Math.ceil(hours * 60) }) : put('Забрать можно через {n} ч', { n: Math.round(hours) });
+  }
+
+  /* ---------- таблицы ---------- */
+  /* Награды одной эпохи бывают у разных майнеров: тогда под номером стоит адрес */
+  const nameOf = (slot) => App.el('span', { class: 'bName' }, put('эпоха {n}', { n: slot.epoch }), several ? App.el('small', { title: slot.miner }, App.short(slot.miner)) : null);
+  const MINE = [
+    { name: 'Награда', cell: (p) => nameOf(p.slot) },
+    { name: 'Получено', cell: (p) => put('{a} из {b} GNK', { a: C.formatGnk(p.received), b: C.formatGnk(p.received + p.claimable + p.coming) }) },
+    { name: 'Накопилось GNK', cell: (p) => C.formatGnk(p.claimable), num: true },
+    { name: 'Последняя порция', cell: lastDay },
+  ];
+  const OFFERS = [
+    { name: 'Награда', cell: nameOf },
+    { name: 'Осталось (V)GNK', cell: (o) => C.formatGnk(M.nominal(o.locked, o.free)), num: true },
+    { name: 'Скидка', cell: (o) => App.pct(M.discount(o.rate, o.n) * 100) },
+    { name: 'Годовых после комиссий', cell: (o) => !o.flows ? '…' : o.apr > 0 ? App.words(put('до {x}', { x: App.pct(o.apr) })) : App.pct(o.apr), num: true },
+    { name: 'Последняя порция', cell: (o) => o.flows ? dayOf(lastOf(o)) : '…' },
+    { name: '', cell: (o) => [o.take ? App.el('span', {}, put('берём {x}', { x: App.vgnk(o.take.nominal) })) : '',
+      o.mine ? 'ваша' : o.id === picked ? { text: 'Убрать выбор', on: () => change(() => { picked = null; }) } : { text: 'Выбрать', on: () => choose(o.id) }] },
+  ];
+  /* Лучшие сверху. Длинный список свёрнут, но награды из подбора видны всегда. */
+  function drawOffers(offers, me) {
+    const size = PHONE.matches ? 5 : 10, take = (o) => plan && plan.picks.find((p) => p.slot.id === o.id);
+    const rows = offers.map((o) => ({ ...o, key: o.id, take: take(o), on: !!take(o) || o.id === picked, mine: o.miner === me }));
+    const main = rows.filter((r, i) => i < size || r.on), shown = all ? rows : main;
+    askNext(shown); App.table('bOffers', OFFERS, shown, S.slots ? 'Сейчас ничего не продаётся' : 'Загружаю…');
+    App.show('bAll', main.length < rows.length); App.button('bAll', all ? 'Свернуть' : put('Показать все {n}', { n: rows.length }));
+  }
+
+  /* ---------- покупка ---------- */
+  function buy() {
+    const seen = plan;
+    let pay, get, to;
+    App.act({
+      where: 'bSay',
+      async make() {
+        const me = S.key.address, [list, mine] = await Promise.all([orders(seen, me), net.positions(me)]); // сменят счёт, пока узел отвечает, - каркас заметит
+        pay = sum(list, (x) => x.pay); get = sum(list, (x) => x.get); to = route(seen.picks.map((p, i) => ({ ...p, nominal: list[i].get })), mine, me);
+        return list.map((x) => x.msg);
+      },
+      what: () => put(!to ? 'купить {get} за {pay} GNK' : to.all ? 'купить {get} за {pay} GNK, порции придут на другой адрес, {to}' : 'купить {get} за {pay} GNK; {y} из них придут на другой адрес, {to}', { get: App.vgnk(get), pay: cost(pay), ...to }),
+      done: 'Куплено. Порции копятся каждую эпоху, забирать можно и разом',
+      after() { more = false; picked = null; $('bSpend').value = $('bGet').value = ''; return 'bTakeSay'; },
+    });
+  }
+  /* Вызовы покупки по свежим ответам узла: {msg, pay, get}. Награда, остаток или цена уже не те, что видел человек, - не подписываем ничего. */
+  async function orders(seen, me) {
+    const [now, slots] = await Promise.all([net.epochInfo(), net.slots(true)]), list = [];
+    for (const p of seen.picks) {
+      const slot = slots.find((s) => s.id === p.slot.id);
+      if (!slot || slot.miner !== p.slot.miner || slot.epoch !== p.slot.epoch || slot.vault !== p.slot.vault) throw App.stop('Под этим номером теперь другая награда. Ничего не подписано');
+      if (!slot.forSale || slot.free < p.shares || !slot.locked) throw await again('Часть этих GNK уже не продаётся. ', seen);
+      const [q, sound] = await Promise.all([net.quote(slot.id, p.shares), net.sound(slot.vault)]), get = M.nominal(q.locked, p.shares);
+      if (!sound) throw App.stop(put('У ящика с наградой эпохи {n} сменился код. Выберите другую награду', { n: slot.epoch }));
+      if (q.locked !== slot.locked || q.n !== slot.n) throw await again('', seen); // награду подтвердили два узла, а расчёт дал один: не сошлось - не верим
+      /* Порция уже пришла, а номер эпохи ещё прежний. Пока транзакция идёт в блок, он может смениться, и цена будет за n - 1. Лишнее контракт вернёт сразу. */
+      const pay = now.window ? M.total(q.locked, Math.max(1, q.n - 1), slot.rate, p.shares, cfg) : q.total;
+      /* Дороже больше чем на 0,2 %: вся покупка или каждый GNK в ней. Только что пришедшая порция уменьшает и цену, и сумму поровну. */
+      if (pay * 1000n > p.total * 1002n || pay * p.nominal * 1000n > p.total * get * 1002n) throw await again('Цена выросла. ', seen);
+      list.push({ pay, get, msg: net.purchase(me, slot, p.shares, pay, M.least(q.locked, p.shares)) });
+    }
+    return list;
+  }
+  /* Рынок изменился, пока человек решал. В форме уже новый расчёт, и решать снова ему. */
+  async function again(why, seen) {
+    await App.load(true);
+    return App.stop(why + (plan ? put('Было {a} (V)GNK за {b} GNK, теперь {c} (V)GNK за {d} GNK. Проверьте и нажмите ещё раз',
+      { a: C.formatGnk(seen.nominal, 2), b: cost(seen.spend), c: C.formatGnk(plan.nominal, 2), d: cost(plan.spend) }) : pool.length ? 'Проверьте сумму и нажмите ещё раз' : ''));
+  }
+
+  /* ---------- вывод ---------- */
+  function take() {
+    const wanted = new Set(worth.map((p) => p.slotId)), key = S.key, call = (p) => App.call({ claim: { slot_id: p.no } }, p);
+    let list = [];
+    App.act({
+      where: 'bTakeSay',
+      async make() {
+        /* GNK могли прийти и сами: их раздаёт бот автора рынка */
+        list = (await net.positions(key.address)).filter((p) => wanted.has(p.slotId) && pays(p));
+        if (!list.length) { await App.load(true); throw App.stop('Забирать пока нечего'); }
+        /* Одна награда, которая сейчас не может заплатить, не должна срывать вывод остальных: узел в пробе называет её номер */
+        for (; ;) {
+          try { await net.estimate(key, list.map(call)); return list.map(call); } catch (e) {
+            if (e.index == null || list.length === 1) throw e;
+            list = list.filter((_, i) => i !== e.index);
+          }
+        }
+      },
+      what() {
+        const away = list.filter((p) => p.recipient !== key.address);
+        return put(away.length ? 'забрать {x}; {y} из них придут на другой адрес, {to}' : 'забрать {x}', { x: App.gnk(sum(list, (p) => p.claimable)), y: App.gnk(sum(away, (p) => p.claimable)), to: homes(away) });
+      },
+      done: () => {
+        const away = list.filter((p) => p.recipient !== key.address);
+        return away.length ? put(away.length < list.length ? 'Готово. GNK отправлены на ваш адрес и на другой, {to}' : 'Готово. GNK отправлены на {to}', { to: homes(away) }) : 'Готово. GNK на кошельке';
+      },
+    });
+  }
+  const homes = (list) => App.list(new Set(list.map((p) => p.recipient)));
+  /* Порции снова приходят на свой кошелёк. Накопленное забираем этой же транзакцией: отдельная обошлась бы в ещё одну комиссию. */
+  function home() {
+    const key = S.key;
+    let list = [], all = 0, ready = 0n;
+    App.act({
+      where: 'bTakeSay',
+      async make() {
+        const away = (await net.positions(key.address)).filter((p) => p.recipient !== key.address).sort((a, b) => (b.claimable > a.claimable ? 1 : -1));
+        /* столько наград, сколько оплатит кошелёк; не хватает на вывод даже из одной - только вернуть. Остальные - следующим нажатием */
+        const cost = (n, claims) => { const both = claims ? away.slice(0, n).filter(pays).length : 0; return M.about('home', both, cfg) + M.about('set_delivery', n - both, cfg); }, claims = cost(1, true) <= S.me.balance;
+        let n = Math.min(all = away.length, MOST_RETURNS); while (n > 1 && cost(n, claims) > S.me.balance) n--;
+        list = away.slice(0, n);
+        if (!all) { await App.load(true); throw App.stop('Порции и так приходят на ваш кошелёк'); }
+        const back = (p) => App.call({ set_delivery: { slot_id: p.no, recipient: key.address, auto: true } }, p), rich = list.filter(pays);
+        const both = list.flatMap((p) => [back(p), ...rich.includes(p) ? [App.call({ claim: { slot_id: p.no } }, p)] : []]);
+        ready = sum(rich, (p) => p.claimable);
+        /* ящик, который сейчас не может заплатить, не должен мешать вернуть порции */
+        return net.estimate(key, both).then(() => both, () => { ready = 0n; return list.map(back); });
+      },
+      what: () => put(list.length < all ? ready ? 'вернуть порции на ваш кошелёк и забрать {x} (наград: {n} из {all})' : 'вернуть порции на ваш кошелёк (наград: {n} из {all})'
+        : ready ? 'вернуть порции на ваш кошелёк и забрать {x}. На {to} они больше не придут' : 'вернуть порции на ваш кошелёк. На {to} они больше не придут', { x: App.gnk(ready), to: homes(list), n: list.length, all }),
+      done: () => list.length < all ? 'Готово. Для остальных наград нажмите ещё раз' : 'Готово. Порции приходят на ваш кошелёк',
+    });
+  }
+
+  /* ---------- действия ---------- */
+  function change(f) { if (S.busy) return; f(); more = true; App.say('bSay', ''); App.draw(); }
+  function choose(id) {
+    change(() => { picked = id; });
+    if (PHONE.matches) $('bForm').scrollIntoView(); else scrollTo(0, 0);
+    $(plan ? 'bGo' : by).focus({ preventScroll: true });
+  }
+  for (const id of ['bSpend', 'bGet']) $(id).oninput = () => change(() => { by = id; });
+  /* Всё, кроме GNK на комиссии сети; чем больше наград в покупке, тем они выше. Столько не продаётся - весь остаток на рынке. */
+  $('bMax').onclick = () => {
+    const { balance } = S.me;
+    let spend = balance - BigInt(cfg.keepForFees), most = M.plan(pool, { spend }, cfg);
+    while (most.spend + most.reserve > balance) most = M.plan(pool, { spend: spend = balance - most.reserve }, cfg);
+    change(() => { by = 'bSpend'; $(by).value = field(most.short ? cost(most.spend) : C.formatGnk(spend, 2)); });
+  };
+  $('bForm').onsubmit = (e) => { e.preventDefault(); buy(); };
+  $('bTake').onclick = take;
+  $('bHome').onclick = home;
+  $('bMore').onclick = () => { more = true; App.draw(); $(by).focus(); };
+  $('bBack').onclick = () => { more = false; App.say('bSay', ''); App.draw(); $('bMore').focus(); };
+  $('bAll').onclick = () => { all = !all; App.draw(); };
+
+  App.role('buyer', { draw, reset() {
+    more = !!($(by).value || picked); // сумму часто набирают до подключения кошелька: она остаётся, а с пустым полем человек сразу видит свои покупки
+    if (!S.busy) for (const id of ['bSay', 'bTakeSay']) App.say(id, ''); // сообщение и команда для терминала - прежнего счёта
+  } });
+})();

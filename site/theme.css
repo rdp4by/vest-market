@@ -1,0 +1,61 @@
+/* Вид сайта. Два поля: «сейчас» (майнер, оранжевое) и «потом» (покупатель, сливовое). Между ними один знак. */
+:root{
+  color-scheme:light;
+  --now:#ff7a2f; --later:#2e1033; --ray:#f7c6da; --paper:#fbf6fa; --mute:#705a6e; --line:#e2d3df; --bad:#a8201a;
+  /* белые участки: только они темнеют в тёмной теме */
+  --bg:var(--paper); --ink:var(--later); --panel:#fff; --soft:#f1e6ee; --soft2:#ecdbe7; --ghost:#c9b5c4; --rest:#f3cdb3; --tab:var(--paper); --tty:#1c0a1f; --btn:var(--later); --btnink:var(--paper); --chip:var(--later);
+  --display:"Sofia Sans Extra Condensed","Arial Narrow",Impact,sans-serif;
+  --text:"Sofia Sans","Segoe UI",system-ui,sans-serif;
+  --mono:ui-monospace,Consolas,monospace;
+}
+[data-tone=dark]{color-scheme:dark;--bg:#170a1a;--ink:var(--paper);--panel:#211026;--soft:#36213c;--soft2:#452c4c;--ghost:#6d5672;--rest:#7c4628;--tab:#553a5c;--tty:#0b020d;--btn:var(--ray);--btnink:var(--later);--chip:#57395f;--mute:#b9a3b5;--line:#48324d;--bad:#ff9d9d}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font:400 18px/1.45 var(--text)}
+button,input{font:inherit;color:inherit}
+button,summary{cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--focus,var(--ink));outline-offset:3px}
+h1,h2,h3{font-family:var(--display);font-weight:800;text-transform:uppercase;line-height:.92;letter-spacing:-.005em;text-wrap:balance}
+svg{display:block}
+.now{background:var(--now);color:var(--later);--focus:var(--later)}
+.later{background:var(--later);color:var(--paper);--focus:var(--now)}
+.pill{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 28px;border:0;border-radius:99px;font-weight:700;font-size:18px;text-decoration:none;transition:transform .15s}
+.pill:hover{transform:translateY(-2px)}
+.pill:active{transform:none}
+.pill.dark{background:var(--btn);color:var(--btnink)}
+.pill.hot{background:var(--now);color:var(--later)}
+.brand{display:inline-flex;align-items:center;gap:10px;min-width:44px;min-height:44px;font:800 28px/1 var(--display);text-transform:uppercase;text-decoration:none;white-space:nowrap}
+.mark{width:34px;height:34px}
+.mark .solid{fill:currentColor}
+.mark .rays{stroke:currentColor;stroke-width:3}
+.emblem .solid{fill:var(--later)}
+.emblem .rays{stroke:var(--ray);stroke-width:1.7}
+.emblem .halo{display:none;fill:none}.halo line,.halo path{vector-effect:non-scaling-stroke}
+.halo .far{stroke:var(--ray);stroke-width:1px;opacity:.2}.halo .rings{stroke:var(--later);stroke-width:1.5px;opacity:.16}
+/* Переключатель темы: тот же знак, наполовину тёмный круг */
+.tone{flex:none;display:grid;place-items:center;width:44px;height:44px;border:0;padding:0;background:none;color:var(--tool,inherit)}
+.tone::before{content:"";width:18px;height:18px;border-radius:50%;border:2px solid;background:linear-gradient(90deg,currentColor 50%,transparent 50%);transition:transform .25s}
+[data-tone=dark] .tone::before{transform:rotate(180deg)}
+/* Выбор языка: выпадающий список в правом верхнем углу */
+.langs{position:relative;color:var(--tool,inherit);margin-top:0;font-family:"Sofia Sans","GNK NAV",sans-serif;font-size:15px;font-weight:600}
+.langs summary{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;margin:0;padding:0 4px;list-style:none;color:inherit;text-decoration:none;white-space:nowrap}
+.langs summary::-webkit-details-marker{display:none}
+.langs summary::after{content:"";width:7px;height:7px;border:solid;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .15s}
+.langs[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.langs nav{position:absolute;right:0;top:calc(100% + 4px);z-index:20;display:grid;min-width:150px;padding:6px;border-radius:14px;background:var(--panel);color:var(--ink);box-shadow:0 8px 30px rgba(20,5,24,.34);--focus:var(--ink)}
+.langs a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:9px;text-decoration:none}
+.langs a:hover{background:var(--soft)}
+.langs a[aria-current]{background:var(--ray);color:var(--later)}
+@media print{html{zoom:1!important;--z:1!important}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ---------- размеры страниц ---------- */
+/* Поле от края окна, одно на всех страницах. На широком окне содержимое идёт от поля до поля: рамок по центру нет. */
+:root{--edge:clamp(20px,4vw,104px)}
+/* Размеры ниже первого экрана, одни на всех страницах. Первый экран - плакат, дальше спокойнее: заголовок раздела заметно меньше плакатного,
+ * цифры не крупнее цифр первого экрана. --h2 раздел и вход, --h3 подзаголовок и таблица, --fig главная цифра, --cell число в таблице. */
+:root{--h2:clamp(38px,2.1vw + 26px,72px);--h3:clamp(26px,.55vw + 22px,34px);--fig:clamp(44px,3.9vw + 2px,88px);--cell:clamp(23px,.25vw + 21px,27px)}
+h3{word-spacing:.06em} /* узкий шрифт в мелком размере почти теряет пробел */
+/* Китайский заголовок переносится по знаку препинания или там, где в переводе стоит \u200b, а не посреди слова */
+:lang(zh) :is(h1,h2,h3){word-break:keep-all;overflow-wrap:anywhere}

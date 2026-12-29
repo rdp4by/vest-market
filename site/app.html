@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="/*CSP*/">
+<meta name="referrer" content="no-referrer">
+<style>
+/* Метки заменяет build.cjs: THEME - theme.css со шрифтами, APPCSS - app.css, PART - разметка ролей, CONFIG - настройки, прочие - одноимённые .js */
+/*THEME*/
+/*APPCSS*/
+</style>
+</head>
+<body class="choosing">
+<script>/* роль из адреса - до показа страницы, чтобы экран выбора не мигал */
+document.body.className = { '#buyer': 'buyer', '#miner': 'miner', '#history': 'history', '#sales': 'sales' }[location.hash] || 'choosing';</script>
+<header>
+  <a class="brand" href="../" aria-label="Рынок вестинга"><!--art:mark--><span>Рынок вестинга</span></a>
+  <button class="pill dark" id="wallet" type="button" aria-haspopup="dialog" aria-expanded="false">Подключить кошелёк</button>
+  <!--LANGS-->
+</header>
+
+<main id="choose">
+  <h1><span>Кто</span> <span>вы?</span></h1>
+  <a class="role now" href="#miner"><b>Майнер</b><span>Получаю награды и хочу GNK сразу</span></a>
+  <a class="role later" href="#buyer"><b>Покупатель</b><span>Есть свободные GNK, хочу больше</span></a>
+  <!--art:emblem-->
+</main>
+<main id="pageBuyer"><!--PART:buyer--></main>
+<main id="pageMiner"><!--PART:miner--></main>
+<main id="pageHistory"><!--PART:history--></main>
+<footer><a href="../faq/">Вопросы</a><a id="hBack" href="#buyer">Назад</a></footer>
+
+<dialog id="purse" aria-label="Кошелёк"><div id="purseBody"></div><p class="say" id="purseSay" role="status"></p></dialog>
+<div id="strip" role="status" hidden><span id="stripText"></span><button type="button" class="cross" id="stripX" aria-label="Закрыть" hidden></button></div>
+
+<script>var VestConfig = /*CONFIG*/null;</script>
+<script>/*CORE*/</script>
+<script>/*MARKET*/</script>
+<script>/*WALLET*/</script>
+<script>/*ART*/</script>
+<script>/*APP*/</script>
+<script>/*BUYER*/</script>
+<script>/*MINER*/</script>
+<script>/*HISTORY*/</script>
+</body>
+</html>

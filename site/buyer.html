@@ -1,0 +1,64 @@
+<style>
+/* В форме покупки пять строк: они плотнее обычных, чтобы кнопка была видна без прокрутки */
+#bForm dl div{min-height:47px;padding:3px 0}
+#bFinal{color:var(--ink)}
+/* на шкале бывает и фраза: внизу она не шире просвета между лучами */
+#bUnder{max-width:58%;margin-inline:auto;text-wrap:balance}
+.bName{white-space:nowrap}
+.bName small{display:block;font-size:15px;font-weight:400}
+#bRows span{white-space:normal;text-align:right}
+/* адрес целиком и по возможности в одну строку: его сверяют глазами */
+#bRows div:has(.bTo){flex-wrap:wrap;gap:0 16px;padding:10px 0}
+#bRows .bTo{font-size:15px;overflow-wrap:anywhere;text-align:left}
+@media (max-width:820px){#bOffers .do span{text-align:left}}
+/* место под подсказкой занято и без неё: иначе форма прыгает, пока набирают сумму */
+@media (min-width:821px){#bNote,#bSay{margin-top:14px;min-height:52px}#bNote[hidden]{display:block!important;visibility:hidden}#bSay:not(:empty)~#bNote[hidden]{display:none!important}}
+@media (min-width:821px) and (max-height:960px){
+  #pageBuyer .sheet{padding-top:80px;padding-bottom:20px}
+  #bForm .ask:has(.have:not([hidden]))+.ask{margin-top:4px}
+  #bForm .have{min-height:40px}
+  #bForm dl div{min-height:38px}
+  #bForm .go{min-height:58px;margin-top:16px}
+}
+</style>
+<div class="work">
+  <section class="field later" aria-label="Покупатель">
+    <h1>Покупатель</h1>
+    <div class="dial">
+      <svg viewBox="0 0 640 320" aria-hidden="true" id="bRays"></svg>
+      <div class="in"><div class="big"><span id="bBig">…</span></div><div class="under" id="bUnder">годовых после комиссий</div></div>
+      <div class="axis"><span id="bFrom"></span><span id="bEnd"></span></div>
+    </div>
+    <a class="alt toHistory" href="#history" hidden>История покупок</a>
+  </section>
+  <section class="sheet">
+    <div id="bHave" hidden>
+      <dl id="bHaveRows"></dl>
+      <button class="go pill dark" type="button" id="bTake"></button>
+      <p class="say" id="bTakeSay" role="status"></p>
+      <p class="note" id="bOther" hidden></p>
+      <button class="alt" type="button" id="bHome" hidden>Вернуть на мой кошелёк</button>
+      <button class="alt" type="button" id="bMore">Купить ещё</button>
+    </div>
+    <form id="bForm">
+      <p class="chip" id="bPicked" hidden></p>
+      <div class="ask">
+        <label for="bSpend">Отдаю сейчас</label>
+        <div class="field2"><input id="bSpend" inputmode="decimal" autocomplete="off" placeholder="0" aria-describedby="bBalance"><span>GNK</span></div>
+        <div class="have" id="bPurse" hidden><span id="bBalance"></span><button class="max" type="button" id="bMax" hidden>Всё</button></div>
+      </div>
+      <div class="ask">
+        <label for="bGet">Получу порциями</label>
+        <div class="field2"><input id="bGet" inputmode="decimal" autocomplete="off" placeholder="0" aria-describedby="bTerm bFinal"><span>GNK</span></div>
+        <div class="have"><span id="bTerm"></span><b id="bFinal" hidden>отменить нельзя</b></div>
+      </div>
+      <dl id="bRows"></dl>
+      <button class="go pill dark" id="bGo"></button>
+      <p class="say" id="bSay" role="status"></p>
+      <p class="note" id="bNote" hidden></p>
+      <button class="alt" type="button" id="bBack" hidden>Назад к покупкам</button>
+    </form>
+  </section>
+</div>
+<section class="wide" id="bMine" hidden><h2>Мои покупки</h2><div id="bMineList"></div></section>
+<section class="wide"><h2>Все предложения</h2><div id="bOffers"></div><button class="alt" type="button" id="bAll" hidden></button></section>

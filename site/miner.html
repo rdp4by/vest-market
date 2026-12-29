@@ -1,0 +1,58 @@
+<style>
+#mRows{margin-top:20px}#mRows:first-child,#mAsk[hidden]+#mRows{margin-top:0}
+#mRows div{padding:5px 0}#mRows dt{flex:none;max-width:66%}#mRows dd{white-space:normal;text-align:right}
+@media (max-width:359px){#mRows dt{flex:initial}}
+/* ровные строки: иначе «503–509» и короткий адрес рвутся посередине */
+#mRows :is(dt,dd),#mGo,#mOtherText,#mTable td:not(.do,.num){text-wrap:balance}:lang(zh) #mGo{word-break:keep-all}
+#mApr{color:var(--mute);min-height:1.5em}#mApr.bad{color:var(--bad)}
+#mOther{display:flex;align-items:center;justify-content:space-between;gap:16px;line-height:1.35}#mOther button{flex:none;padding:0}#mOther button:disabled{color:var(--mute)}
+#pageMiner .more .alt{padding:0;min-width:44px}
+#mTable :is(th,td):first-child{min-width:7.5em}#mWide .cmd{margin-bottom:28px}
+#mAll{width:auto;margin:12px auto 0}
+/* место под сообщением занято и без него: иначе экран прыгает, пока идёт подпись */
+@media (min-width:821px){#mSay{min-height:52px}#mSay:empty{display:block}}
+@media (min-width:821px) and (max-width:1100px){
+  #mTable :is(th,td):not(:last-child){padding-right:14px}#mTable :is(th,td):first-child{min-width:5.5em}
+  #mTable .do{width:auto;white-space:normal}#mTable .small{margin:3px 0 3px 6px;padding:0 14px}
+}
+/* невысокое окно: кнопка формы и сообщение под ней видны без прокрутки */
+@media (min-width:821px) and (max-height:760px){
+  #pageMiner .sheet{padding-top:80px;padding-bottom:24px}
+  #mAsk .field2 input{font-size:48px}#mAsk .slide{height:36px}#mAsk .ask+.ask{margin-top:8px}
+  #mAsk:not([hidden])+#mRows{margin-top:10px}#mAsk:not([hidden])+#mRows div{min-height:36px}#mAsk:not([hidden])~#mGo{margin-top:12px;min-height:56px}
+}
+</style>
+<div class="work">
+  <section class="field now" aria-label="Майнер">
+    <h1>Майнер</h1>
+    <div class="dial">
+      <svg viewBox="0 0 640 320" aria-hidden="true" id="mSun"></svg>
+      <div class="in"><div class="big"><span id="mBig">…</span></div><p class="under" id="mUnder"></p></div>
+      <div class="axis"><span id="mEnd"></span></div>
+    </div>
+    <a class="alt toHistory" href="#sales" hidden>История продаж</a>
+  </section>
+  <section class="sheet"><form id="mForm">
+    <div id="mAsk">
+      <div class="ask">
+        <label for="mRate">Скидка покупателю</label>
+        <div class="field2"><input id="mRate" inputmode="decimal" autocomplete="off" aria-describedby="mApr"><span>%</span></div>
+        <input class="slide" type="range" min="0" max="30" step="0.5" aria-label="Скидка покупателю">
+        <p id="mApr"></p>
+      </div>
+      <div class="ask"><span class="label" id="mCountName">Сколько эпох</span><div class="way" id="mCount" role="group" tabindex="-1" aria-labelledby="mCountName"></div></div>
+    </div>
+    <dl id="mRows"></dl>
+    <p class="note" id="mOther" hidden><span id="mOtherText"></span><button class="max" type="button" id="mReplace"></button></p>
+    <p class="note" id="mWhy" hidden></p>
+    <button class="go pill hot" id="mGo"></button>
+    <div class="more"><button class="alt" type="button" id="mTwo"></button><button class="alt" type="button" id="mThree"></button><button class="alt" type="button" id="mFour"></button></div>
+    <p class="say" id="mSay" role="status"></p>
+  </form></section>
+</div>
+<section class="wide" id="mWide" hidden>
+  <h2>Мои награды</h2>
+  <p class="say" id="mListSay" role="status"></p>
+  <div id="mTable"></div>
+  <button class="alt" type="button" id="mAll" hidden></button>
+</section>

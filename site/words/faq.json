@@ -1,0 +1,117 @@
+{
+  "и ответы": ["and answers", "与解答"],
+  "Разделы": ["Sections", "目录"],
+  "Покупателю": ["For buyers", "买家须知"],
+  "Майнеру": ["For miners", "矿工须知"],
+  "Про контракт и сайт": ["Contract and site", "合约\u200b与本站"],
+
+  "Куда уходят мои GNK?": ["Where does my GNK go?", "我付的 GNK 去了哪里？"],
+  "Майнеру, в той же транзакции.": ["To the miner, in the same transaction.", "在同一笔交易中直接付给矿工。"],
+  "Контракт их у себя не держит. 0,1 %, но не меньше 0,1 GNK, получает автор контракта: в сумме покупки это уже учтено. Этот сайт не берёт ничего.": ["The contract does not keep it. 0.1%, with a minimum of 0.1 GNK, goes to the contract’s author: the amount you enter already includes it. This site takes nothing.", "合约不会留存这笔 GNK。其中 0.1%（最低 0.1 GNK）归合约作者，您输入的金额已包含这笔费用。本站分文不取。"],
+  "майнеру": ["to the miner", "付给矿工"],
+  "автору контракта": ["to the contract’s author", "付给合约作者"],
+  "этому сайту": ["to this site", "付给本站"],
+
+  "Что, если майнер остановится или его исключат из сети?": ["What if the miner stops or is removed from the network?", "如果矿工停机\u200b或被移出网络\u200b怎么办？"],
+  "На покупку это не влияет.": ["It does not affect your purchase.", "您的买入\u200b不受影响。"],
+  "Продаётся награда, которую сеть уже начислила: она лежит в ящике ещё до начала продажи. Проверено тестом: майнеров исключали из сети до и после продажи, покупатели получили всё и в срок.": ["What is on sale is a reward the network has already credited: it is in the vault before the sale even opens. Tested: miners were excluded from the network before and after the sale, and the buyers received everything on time.", "出售的是网络已经发放的奖励：开售之前，它就已经在金库里了。已测试：在出售前后将矿工从网络中排除，买家仍按时收到全部金额。"],
+
+  "Может ли майнер забрать то, что продал?": ["Can the miner take back what was sold?", "矿工能拿回\u200b已经卖掉的\u200b部分吗？"],
+  "Нет.": ["No.", "不能。"],
+  "Ключа от ящика нет ни у кого, платит из него только контракт и только по долям. Проверено тестом: майнер продал всю награду и первым вызывал контракт каждую из 181 эпохи. Он получил 0 GNK, покупатели получили всё.": ["Nobody holds a key to the vault. Only the contract pays out of it, and each owner gets exactly their share. We tested it: a miner sold a whole reward, then called the contract first in every one of 181 epochs. The miner got 0 GNK, the buyers got everything.", "任何人都没有金库的钥匙，只有合约能从中付款，而且严格按各人的占比支付。我们做过测试：矿工卖出全部奖励，并在 181 个周期里每次都抢先调用合约。结果矿工拿到 0 GNK，买家拿到全部。"],
+  "майнеру после продажи": ["to the miner after the sale", "矿工售出后所得"],
+
+  "Когда и сколько приходит?": ["When does it arrive, and how much?", "什么时候到账，每次多少？"],
+  "Каждую эпоху, примерно раз в 23 часа, размораживается 1/180 награды.": ["Each epoch, about every 23 hours, 1/180 of the reward unlocks.", "每个周期（约 23 小时）解锁奖励的 1/180。"],
+  "Купили {a} (V)GNK — за эпоху готово {b} GNK.": ["Buy {a} (V)GNK, and {b} GNK is ready each epoch.", "买入 {a} (V)GNK，每个周期就有 {b} GNK 可以领取。"],
+  "На кошелёк они приходят, когда вы нажмёте «Забрать». Иногда раньше: раздачу всем покупателям может запустить любой.": ["It reaches your wallet when you press “Collect”. Sometimes sooner: anyone can start a payout to all buyers.", "点击“领取”后，GNK 就会进入您的钱包。有时会更早：任何人都可以触发向全体买家的发放。"],
+  "за эпоху": ["per epoch", "每个周期"],
+
+  "Почему комиссия сети {a} GNK, если перевод почти бесплатный?": ["Why is the network fee {a} GNK if a transfer is almost free?", "转账几乎免费，为什么\u200b网络手续费要 {a} GNK？"],
+  "За вызов контракта сеть Gonka берёт в тысячи раз больше, чем за обычный перевод.": ["Gonka charges thousands of times more for a contract call than for an ordinary transfer.", "在 Gonka 上，调用合约的费用是普通转账的数千倍。"],
+  "Покупка из одной награды стоит около {a} GNK, вывод около {b} GNK, какой бы ни была сумма. Наград несколько — сеть берёт за каждую.": ["Buying from one reward costs about {a} GNK and collecting about {b} GNK, whatever the amount. With several rewards, the network charges for each.", "从一笔奖励买入约需 {a} GNK，领取约需 {b} GNK，与金额无关；涉及多笔奖励时，网络按每笔分别收取。"],
+  "Эти GNK получает сеть. Если кошелёк предложит комиссию меньше, транзакция не пройдёт.": ["This GNK goes to the network. If your wallet suggests a lower fee, the transaction will not go through.", "这笔 GNK 归网络所有。如果钱包建议更低的手续费，交易将无法通过。"],
+  "GNK за покупку": ["GNK to buy", "GNK / 每次买入"],
+  "GNK за вывод": ["GNK to collect", "GNK / 每次领取"],
+
+  "С какой суммы есть смысл покупать?": ["What is the smallest amount worth buying?", "至少买多少\u200b才划算？"],
+  "Обычным переводом на адрес контракта GNK не отправляйте: покупки не будет, и вернуть их не сможет никто.": ["Do not send GNK to the contract’s address as a plain transfer: that is not a purchase, and nobody can return it.", "请勿以普通转账方式向合约地址发送 GNK：这不会形成购买，也没有任何人能退回。"],
+  "Скидка 10 %, впереди все 180 эпох.": ["A 10% discount with all 180 epochs still ahead.", "按 10% 折扣、剩余全部 180 个周期计算。"],
+  "Забирать раз в": ["Collect every", "每隔多久\u200b领取"],
+  "эпох": ["epochs", "个周期"],
+  "Чем больше покупка, тем чаще.": ["The larger the purchase, the more often.", "买得越多，领取越勤。"],
+  "Больше всего годовых: при покупке на {a} GNK — раз в {b} эпох, на {c} GNK — раз в {d}. Больше всего GNK — один вывод в конце.": ["The highest APR: every {b} epochs for a purchase of {a} GNK, every {d} for {c} GNK. The most GNK: collecting once, at the end.", "年化收益最高：花 {a} GNK 买入时每 {b} 个周期领取一次，花 {c} GNK 时每 {d} 个周期一次。到手 GNK 最多：到期一次领取。"],
+  "Ждать незачем: комиссия сети в конце срока та же, а скидка меньше, поэтому и годовых меньше.": ["There is no point in waiting: near the end the network fee is the same while the discount is smaller, so the APR is lower too.", "没有必要等：临近结束时网络手续费不变，折扣却更小，年化收益也更低。"],
+  "GNK придут только по графику, передать покупку другому нельзя. Предлагают готовую с рук — не берите: продавец в любой день снова направит порции себе.": ["GNK arrives only on schedule, and a purchase cannot be handed to someone else. If someone offers you theirs, do not take it: the seller can redirect the portions to themselves on any day.", "GNK 只会按计划陆续到账，买入的部分不能转给别人。若有人私下转让，请不要接手：卖家随时可以把收款地址改回自己的。"],
+  "Сделать это можете только вы. Опоздали — сайт сам уменьшит скидку, чтобы вы не уступали за порции, которые уже пришли.": ["Only you can do it. If you are late, the site lowers the discount for you, so you do not give a discount on portions that have already arrived.", "只有您本人可以操作。若晚了几天，网站会自动调低折扣，让您不必为已到账的部分让利。"],
+  "Награду сеть отдаёт, только если ваша нода забрала её в следующую эпоху. Не забрала — в ящик ничего не придёт.": ["The network pays a reward only if your node claims it during the next epoch. If it does not, nothing arrives in the vault.", "只有您的节点在下一个周期内领取，网络才会发放奖励。若未领取，金库里不会有任何到账。"],
+  "Отдали": ["You pay", "支付"],
+  "Прибыль после всех комиссий": ["Profit after all fees", "扣除\u200b全部\u200b手续费\u200b后的\u200b利润"],
+  "Годовых": ["APR", "年化\u200b收益"],
+
+  "Как часто забирать?": ["How often should I collect?", "多久领取一次\u200b合适？"],
+  "Каждый вывод стоит около {a} GNK: при покупке на {b} GNK это {c} от того, что набежало за неделю, и {d} от того, что набежало за месяц.": ["Collecting costs about {a} GNK each time. On a {b} GNK purchase that is {c} of what builds up in a week and {d} of what builds up in a month.", "每次领取约需 {a} GNK。以花 {b} GNK 买入为例，这相当于一周累积额的 {c}，一个月累积额的 {d}。"],
+  "Несобранное не сгорает.": ["What you have not collected never expires.", "未领取的部分不会作废。"],
+  "за неделю": ["in a week", "一周"],
+  "за месяц": ["in a month", "一个月"],
+
+  "Почему скидка со временем меньше? Может, подождать конца срока?": ["Why does the discount shrink over time? Should I wait until the end?", "为什么折扣\u200b越来越小？要不要等到\u200b快结束时再买？"],
+  "Скидка — плата за ожидание.": ["The discount pays you for waiting.", "折扣是对等待的补偿。"],
+  "Осталось 180 эпох — {a}, 90 эпох — {b}, 10 эпох — {c}.": ["It is {a} with 180 epochs left, {b} with 90 and {c} with 10.", "剩余 180 个周期时为 {a}，90 个周期时为 {b}，10 个周期时为 {c}。"],
+  "180 эпох": ["180 epochs", "180 个周期"],
+  "90 эпох": ["90 epochs", "90 个周期"],
+  "10 эпох": ["10 epochs", "10 个周期"],
+
+  "Можно вернуть покупку или перепродать?": ["Can I undo a purchase or resell it?", "买入后\u200b能退回或转售吗？"],
+
+  "Что, если GNK подешевеет?": ["What if the GNK price falls?", "如果 GNK 跌价\u200b怎么办？"],
+  "Это главный риск.": ["This is the main risk.", "这是最大的\u200b风险。"],
+  "Всё считается в GNK: если за полгода GNK в среднем подешевеет сильнее, чем была скидка, в долларах вы потеряете.": ["Everything is counted in GNK: if its average price over the half year drops by more than the discount, you lose money in dollar terms.", "一切都以 GNK 计算：如果半年内 GNK 的平均跌幅超过折扣，按美元算您就会亏损。"],
+
+  "Сколько я получу и когда?": ["How much will I get, and when?", "我能拿到多少，\u200b什么时候拿到？"],
+  "Можно ли продать награды, которые уже заперты на кошельке?": ["Can I sell rewards that are already locked in my wallet?", "钱包里​已经锁仓的奖励​可以卖吗？"],
+  "Продать можно только будущие награды: их направляют на рынок до начала эпохи.": ["Only future rewards can be sold: they are directed to the market before their epoch starts.", "只能出售以后的奖励：必须在该周期开始之前把奖励指定到市场。"],
+  "При скидке 10 % — {a} GNK за каждый (V)GNK, в той же транзакции, в которой кто-то купил.": ["At a 10% discount, {a} GNK for each (V)GNK, in the same transaction in which someone buys.", "折扣为 10% 时，每 1 (V)GNK 得 {a} GNK，在买家买入的同一笔交易中到账。"],
+  "Покупают и по частям. Непроданное остаётся вашим и размораживается в ящике: само на кошелёк не придёт.": ["Buyers can take just a part of it. Whatever is unsold stays yours and unlocks in the vault: it does not reach your wallet by itself.", "买家也可以只买一部分。未售出的仍归您所有，在金库中逐步解锁，不会自动进入您的钱包。"],
+
+  "Когда открывать продажу?": ["When should I open the sale?", "什么时候开售？"],
+  "Когда эпоха закончилась и награда пришла в ящик, на странице появится «Открыть продажу».": ["Once the epoch is over and the reward has reached the vault, “Open sale” appears on the page.", "周期结束、奖励进入金库后，页面上会出现“开售”。"],
+
+  "Что, если никто не купит?": ["What if nobody buys?", "如果没人买\u200b怎么办？"],
+  "Вы теряете только комиссию сети.": ["You lose only the network fee.", "您只损失\u200b网络手续费。"],
+  "Награда размораживается те же 180 эпох, забираете её кнопкой «Забрать». Рынок с этого ничего не берёт.": ["The reward unlocks over the same 180 epochs, and you take it with the “Collect” button. The market takes nothing from it.", "奖励仍按 180 个周期解锁，点击“领取”即可取回。市场不从中收取任何费用。"],
+
+  "Что нельзя отменить?": ["What cannot be undone?", "哪些事情\u200b无法撤销？"],
+  "А куда придёт награда, сеть разрешает менять только до начала эпохи.": ["And the network lets you change where a reward goes only before its epoch starts.", "奖励发往哪里，网络也只允许在该周期开始之前更改。"],
+  "Эпоха пошла — её награда придёт в ящик. Продавать её вы не обязаны: непроданное забираете вы.": ["Once the epoch is running, its reward will go to the vault. You do not have to sell it: whatever is unsold is yours to collect.", "周期一旦开始，该周期的奖励就会进入金库。您不必出售它：未售出的部分归您领取。"],
+
+  "Можно ли обойтись без Keplr?": ["Can I do without Keplr?", "不用 Keplr 可以吗？"],
+  "Да.": ["Yes.", "可以。"],
+  "Сайт работает и с GGWallet. А без кошелька введите адрес, и сайт соберёт готовую команду для inferenced: её запускают там, где лежит ключ.": ["The site also works with GGWallet. Without a wallet, enter your address and the site will build a ready-made command for inferenced: run it on the machine that holds your key.", "本站也支持 GGWallet。没有钱包时，输入地址，网站会生成现成的 inferenced 命令，在存放密钥的机器上运行即可。"],
+
+  "Кто может изменить правила?": ["Who can change the rules?", "谁能更改规则？"],
+  "Автор не может: администратора у контракта нет.": ["The author cannot: the contract has no admin.", "作者不能更改：合约没有管理员。"],
+  "Он может только закрыть приём новых наград, проданного это не коснётся. Заменить код может лишь голосование всей сети Gonka: такое голосование может заменить код любого её контракта. Оно идёт 12 или 48 часов и видно всем.": ["They can only stop accepting new rewards, which does not affect what is already sold. Only a vote of the whole Gonka network can replace the code, and such a vote can replace the code of any contract on the network. A vote takes 12 or 48 hours and everyone can see it.", "作者只能停止接收新的奖励，已售出的部分不受影响。只有 Gonka 全网投票才能更换代码，这种投票可以更换网络上任何合约的代码。投票持续 12 或 48 小时，所有人都能看到。"],
+
+  "Кто проверял код?": ["Who has checked the code?", "谁检查过代码？"],
+  "Автор и три ИИ: Claude, DeepSeek и GLM.": ["The author and three AIs: Claude, DeepSeek and GLM.", "作者和三个 AI：\u200bClaude、DeepSeek \u200b和 GLM。"],
+  "Автор — своими тестами, Claude — внутри настоящего кода сети Gonka и на тысячах случайных историй, DeepSeek и GLM читали код. Забрать чужое не удалось. Кожаного аудитора не было.": ["The author ran tests of their own. Claude ran the contract inside the real Gonka network code and through thousands of random histories; DeepSeek and GLM read the code. None of them managed to take anyone else’s funds. There was no human auditor.", "作者用自己的测试检查；Claude 在真实的 Gonka 网络代码中运行合约，并用数千个随机场景检验；DeepSeek 和 GLM 查看了代码。没有人能拿走别人的资金。没有经过人工审计。"],
+  "Отчёт об аудите": ["Audit report", "审计报告"],
+  "Код контракта": ["Contract code", "合约代码"],
+  "Поднять такой же сайт": ["Run your own copy of this site", "自行部署本站"],
+
+  "Что, если этот сайт исчезнет?": ["What if this site disappears?", "如果本站消失了\u200b怎么办？"],
+  "GNK лежат в сети Gonka, а не на сайте.": ["Your GNK is on the Gonka network, not on the site.", "GNK 在 Gonka 网络上，不在网站上。"],
+  "Забрать их можно через сайт автора,": ["You can collect it through the author’s site,", "您可以通过作者的网站"],
+  ", или командой. ADDRESS — ваш адрес, KEY — имя ключа, SLOT — slot_id из ответа на первую команду. Майнеру: {\"slots\":{\"limit\":100}} вместо {\"positions\":…} и withdraw_unsold вместо claim, а SLOT — id рядом с вашим адресом, не номер эпохи. Вашего адреса в ответе нет — {\"slots\":{\"limit\":100, \"start_after\":100}}.": [", or with a command. ADDRESS is your address, KEY is the name of your key, SLOT is the slot_id from the answer to the first command. For a miner: {\"slots\":{\"limit\":100}} instead of {\"positions\":…} and withdraw_unsold instead of claim, and SLOT is the id next to your address, not the epoch number. If your address is not in the answer: {\"slots\":{\"limit\":100, \"start_after\":100}}.", " 或用命令来领取。ADDRESS 是您的地址，KEY 是密钥名称，SLOT 是第一条命令返回的 slot_id。矿工请用 {\"slots\":{\"limit\":100}} 代替 {\"positions\":…}，用 withdraw_unsold 代替 claim，SLOT 则是您的地址前面的 id，不是周期编号。返回的内容里没有您的地址时，请用 {\"slots\":{\"limit\":100, \"start_after\":100}}。"],
+
+  "Чем этот сайт отличается от сайта автора?": ["How does this site differ from the author’s?", "本站与作者的网站\u200b有什么不同？"],
+  "Рынок тот же: новые награды и ваши покупки видны на обоих.": ["The market is the same: new rewards and your purchases show up on both.", "市场是同一个：新奖励和您的买入记录在两边都能看到。"],
+  "Этот сайт работает с двумя рынками. Повторите команды с адресом прежнего: {a}": ["This site works with two markets. Repeat the commands with the address of the earlier one: {a}", "本站支持两个市场。请把命令中的市场地址换成旧市场的地址，再运行一次：{a}"],
+  "Сайт автора берёт 0,4 % с покупки (декабрь 2026), этот — ничего. Этот сайт — набор файлов в IPFS, сервера у него нет. Предложений прежнего рынка автора здесь нет.": ["The author’s site takes 0.4% of each purchase (December 2026), this one takes nothing. This site is just a set of files on IPFS, with no server behind it. Offers on the author’s earlier market are not shown here.", "作者的网站每笔买入收取 0.4%（2026 年 12 月），本站不收费。本站只是 IPFS 上的一组文件，没有服务器。这里不显示作者旧市场上的在售奖励。"],
+  "Годовые на сайте автора выше, хотя награды те же: там сложный процент, а комиссии сети не вычтены. Здесь вычтены все.": ["The author’s site shows a higher APR for the same rewards: it compounds the interest and leaves out network fees. Here all fees are deducted.", "同样的奖励，作者网站显示的年化收益更高：它按复利计算，且未扣除网络手续费。本站已扣除全部手续费。"],
+  "этот сайт": ["this site", "本站"],
+  "сайт автора": ["the author’s site", "作者的网站"],
+  "Проданное не вернуть.": ["What is sold cannot be taken back.", "已售出的部分无法收回。"],
+  "(V)GNK — это GNK, которые ещё заперты, а не отдельная монета: в кошельке их не видно.": ["(V)GNK means GNK that is still locked, not a separate coin: it does not show in your wallet.", "(V)GNK 指仍在锁仓的 GNK，不是另一种代币，钱包里不会显示。"]
+}
