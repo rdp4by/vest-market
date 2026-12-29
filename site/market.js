@@ -170,11 +170,12 @@ var VestMarket = (function () {
     /* Мелкие покупки съедает комиссия сети, а остаток запроса бывает меньше наименьшей покупки, поэтому порядка по доходности мало. Каждое из
      * лучших предложений ставим то первым, то последним и каждый порядок улучшаем: пробуем обойтись без одной из покупок. С полным перебором
      * сверено на случайных наборах. */
-    const byApr = [...offers].sort((a, b) => b.apr - a.apr), own = new Map(byApr.map((o) => [o, fill([o]).apr ?? -Infinity])), top = [...byApr].sort((a, b) => own.get(b) - own.get(a));
+    const small = [...offers].sort((a, b) => least(a) < least(b) ? -1 : 1), able = small.filter((o) => least(o) * 100n <= asked * 101n), above = able.length ? small.slice(able.length, able.length + 1) : []; /* у остальных наименьшая покупка больше всей суммы: из них нужна только самая маленькая, вдруг она ближе */
+    const base = able.length ? able : small.slice(0, 1), byApr = [...base].sort((a, b) => b.apr - a.apr), own = new Map(byApr.map((o) => [o, fill([o]).apr ?? -Infinity])), top = [...byApr].sort((a, b) => own.get(b) - own.get(a));
     const without = (order, o) => order.filter((x) => x !== o);
     const less = (x, o) => o === x.last ? fill(x.order) : fill(without(x.order, o), x.last); /* наград с каждым шагом меньше, поэтому шаги кончаются */
     const improve = (x) => { for (let was; was !== x;) { was = x; x = best([x, ...x.picks.map((p) => less(x, p.slot)).filter((y) => y.picks.length)]); } return x; };
-    const orders = [[byApr], [top], [[...offers].sort((a, b) => size.get(b) > size.get(a) ? 1 : -1)], ...top.slice(0, 8).flatMap((o) => [[[o, ...without(byApr, o)]], [without(byApr, o), o]])];
+    const orders = [[byApr], [top], [[...base].sort((a, b) => size.get(b) > size.get(a) ? 1 : -1)], ...top.slice(0, 8).flatMap((o) => [[[o, ...without(byApr, o)]], [without(byApr, o), o]]), ...above.map((o) => [[o]])];
     const { picks, miss, apr, times } = best(orders.map((x) => improve(fill(...x)))), parts = picks.map((p) => portions(p.slot, p.shares)), flows = together(parts);
     /* network - комиссии сети за всё время: за вывод платят только награды, где к нему что-то пришло. reserve - сколько нужно до первого вывода */
     const k = picks.length, spend = sum(picks, 'total'), paying = (from, to) => parts.filter((f) => f.slice(from, to).some((x) => x > 0n)).length;
@@ -182,28 +183,37 @@ var VestMarket = (function () {
     return { picks, spend, nominal: sum(picks, 'nominal'), fee: sum(picks, 'fee'), network: fees, reserve: network(k), profit: sum(picks, 'nominal') - spend - fees, apr, times, flows,
       short: miss * 100n > asked && picks.length > 0 && picks.every((p) => p.shares === p.slot.free), breakEven: breakEven(offers, network(1), cfg) };
   }
+  /* Одна награда под всю сумму: самая доходная из тех, куда сумма входит целиком, а нет таких - ближайшая к ней */
+  function single(offers, want, cfg) {
+    const asked = want.spend ?? want.nominal, off = (x) => { const got = want.spend != null ? x.spend : x.nominal, miss = got > asked ? got - asked : asked - got; return miss * 100n > asked ? miss : 0n; };
+    const tried = offers.map((slot) => { const x = plan([slot], want, cfg); return { slot, off: off(x), apr: x.apr }; });
+    return tried.reduce((a, b) => b.off < a.off || b.off === a.off && b.apr > a.apr ? b : a).slot;
+  }
   /* Самая маленькая покупка: 0,1 % награды или весь её остаток */
   const smallest = (offers, cfg) => offers.map((o) => total(o.locked, o.n, o.rate, Math.min(o.free, MIN_BUY), cfg)).reduce((a, x) => x < a ? x : a);
   /* Самая большая: всё, что продаётся, сколько войдёт в одну транзакцию */
   const largest = (offers, cfg) => plan(offers, { spend: offers.reduce((s, o) => s + total(o.locked, o.n, o.rate, o.free, cfg), 0n) }, cfg).spend;
   /* На сколько хватит GNK на кошельке, до сотых: из них платят и комиссии сети, а чем больше наград в покупке, тем они выше. Столько не продаётся -
-   * весь остаток на рынке. */
+   * весь остаток на рынке. null - кошелька нет или денег на нём меньше наименьшей покупки. */
   const CENT = UNIT / 100n, up = (v) => (v + CENT - 1n) / CENT * CENT;
   function afford(offers, cfg, balance) {
-    let spend = balance - BigInt(cfg.keepForFees), most = plan(offers, { spend }, cfg);
+    let spend = offers.length && balance ? balance - BigInt(cfg.keepForFees) : 0n; const low = spend > 0n ? up(smallest(offers, cfg)) : 0n;
+    if (spend <= 0n || spend < low) return null;
+    let most = plan(offers, { spend }, cfg);
     while (most.spend + most.reserve > balance) most = plan(offers, { spend: spend = balance - most.reserve }, cfg);
-    return most.short ? up(most.spend) : spend / CENT * CENT;
+    const top = most.short ? up(most.spend) : spend / CENT * CENT;
+    return top < low ? null : top;
   }
-  /* Ползунок суммы. Левый край - наименьшая покупка, правый - самая большая, на которую хватит и GNK на кошельке, и предложений. На кошельке мало или
-   * его нет - правый край по предложениям: посчитать можно и без денег. Между краями до 500 круглых сумм: at(i) - сумма, of(spend) - её место.
+  /* Ползунок суммы. Левый край - наименьшая покупка, правый - самая большая, на которую хватит и GNK на кошельке, и предложений (own - ответ afford).
+   * own нет - правый край по предложениям: посчитать можно и без денег. Между краями до 500 круглых сумм: at(i) - сумма, of(spend) - её место.
    * null - покупка возможна только одна. */
-  function scale(offers, cfg, balance) {
-    const low = up(smallest(offers, cfg)), own = balance > BigInt(cfg.keepForFees) ? afford(offers, cfg, balance) : 0n, top = own > low ? own : up(largest(offers, cfg));
+  function scale(offers, cfg, own) {
+    const low = up(smallest(offers, cfg)), top = own ?? up(largest(offers, cfg));
     if (top <= low) return null;
     const part = (top - low) / 200n, tens = 10n ** BigInt(String(part).length - 1), step = [CENT, ...[1n, 2n, 5n].map((k) => k * tens)].filter((x) => x === CENT || x <= part).reduce((a, x) => x > a ? x : a);
     const first = (low / step + 1n) * step, count = first < top ? 1 + Number((top - first + step - 1n) / step) : 1;
     return { count, at: (i) => i <= 0 ? low : i >= count ? top : first + step * BigInt(i - 1),
-      of: (spend) => !spend || spend <= low ? 0 : spend >= top ? count : Math.min(count - 1, Math.max(1, 1 + Math.round(Number(spend - first) / Number(step)))) };
+      of: (spend) => !spend || spend <= low ? 0 : up(spend) >= top ? count : Math.min(count - 1, Math.max(1, 1 + Math.round(Number(spend - first) / Number(step)))) };
   }
   /* С какой суммы хоть одно предложение приносит прибыль после всех комиссий; null - ни одно */
   function breakEven(offers, network, cfg) {
@@ -279,7 +289,7 @@ var VestMarket = (function () {
       .sort((a, b) => a.discount - b.discount || Number(b.amount - a.amount));
   }
 
-  return { intents, price, marketFee, total, nominal, least, discount, rateFor, sharesForSpend, sharesForNominal, perYear, apr, claimTimes, outcome, paysIn, offerApr, withFlows, portions, offers, usual, about, plan, smallest, largest, afford, scale, slotState, createPlan, openCheck, lateRate, vaultAddress,
+  return { intents, price, marketFee, total, nominal, least, discount, rateFor, sharesForSpend, sharesForNominal, perYear, apr, claimTimes, outcome, paysIn, offerApr, withFlows, portions, offers, usual, about, plan, single, smallest, largest, afford, scale, slotState, createPlan, openCheck, lateRate, vaultAddress,
     ALL, MIN_BUY, MAX_RATE };
 })();
 if (typeof module !== 'undefined') module.exports = VestMarket;

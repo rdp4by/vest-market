@@ -96,11 +96,11 @@ add('discounts', ['Осталось 180 эпох — {a}, 90 эпох — {b}, 1
   return say(cfg, CALC.discounts.head[0], { a, b, c });
 });
 add('wedge', ['180 эпох', '90 эпох', '10 эпох'], (M, cfg) => {
-  const n = cfg.vesting, r = rate(M, cfg), full = M.discount(r, n), H = 200;
-  const bars = Array.from({ length: n }, (_, i) => { const h = M.discount(r, n - i) / full * H; return `<rect x="${i * 4}" y="${(H - h).toFixed(2)}" width="3" height="${h.toFixed(2)}"${MOMENTS.includes(n - i) ? ' class="on"' : ''}/>`; }).join('');
+  const n = cfg.vesting, r = rate(M, cfg), full = M.discount(r, n), at = (k) => `--x:${((n - k) / n * 100).toFixed(2)}%`, high = (k) => M.discount(r, k) / full * 100;
+  const lines = MOMENTS.map((k) => `<u style="${at(k)};--y:${high(k).toFixed(2)}%"></u>`).join('');
   /* последняя подпись стоит у правого края, над более высокими полосами */
-  const marks = discounts(M, cfg).map((text, i) => `<b style="--x:${((n - MOMENTS[i]) / n * 100).toFixed(2)}%;--y:${Math.max(20, M.discount(r, MOMENTS[i]) / full * 100).toFixed(2)}%">${text}</b>`).join('');
-  return `<div class="plot"><svg viewBox="0 0 ${n * 4 - 1} ${H}" preserveAspectRatio="none" aria-hidden="true">${bars}</svg>${marks}</div><p>${CALC.wedge.head.map((t) => `<span>${say(cfg, t)}</span>`).join('')}</p>`;
+  const marks = discounts(M, cfg).map((text, i) => `<b style="${at(MOMENTS[i])};--y:${Math.max(20, high(MOMENTS[i])).toFixed(2)}%">${text}</b>`).join('');
+  return `<div class="plot"><i class="comb"></i>${lines}${marks}</div><p>${CALC.wedge.head.map((t) => `<span>${say(cfg, t)}</span>`).join('')}</p>`;
 });
 
 /* Майнеру: сколько сразу за 1 (V)GNK */

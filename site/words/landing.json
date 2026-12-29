@@ -16,9 +16,6 @@
   "Сколько вы отдадите, известно до подписи. GNK приходят майнеру в той же транзакции.": ["How much you pay is known before you sign. The miner gets the GNK in the same transaction.", "签名之前就知道要付多少。矿工在同一笔交易中收到 GNK。"],
   "Награда приходит порциями": ["The reward arrives in portions", "奖励​分期到账"],
   "Каждую эпоху размораживается одна из 180 порций, всего около 174 дней. Забирать можно и один раз, в конце.": ["Every epoch one of the 180 portions unlocks, about 174 days in all. You can also collect just once, at the end.", "每个周期解锁 180 期中的一期，全程约 174 天。也可以到期一次领取。"],
-  "Меньше эпох — меньше скидка": ["Fewer epochs, smaller discount", "周期越少，折扣越小"],
-  "получает майнер за 1 (V)GNK": ["the miner gets per 1 (V)GNK", "矿工每 1 (V)GNK 所得"],
-  "годовых после комиссий, если купить на {x} GNK": ["APR after fees if you spend {x} GNK", "投入 {x} GNK 时扣费后的年化收益"],
   "Сейчас на рынке": ["On the market now", "当前市场"],
   "В продаже": ["On sale", "在售"],
   "Оборот за всё время": ["All-time volume", "累计成交额"],
@@ -33,9 +30,5 @@
   "Вопросы": ["Questions", "常见问题"],
   "Аудит": ["Audit", "审计"],
   "Откройте «Рынок вестинга» отдельной вкладкой": ["Open Vesting Market in its own tab", "请在单独的标签页中打开锁仓市场"],
-  "Осталась {n} эпоха": ["{n} epoch left", "剩余 {n} 个周期"],
-  "Осталось {n} эпохи": ["{n} epochs left", "剩余 {n} 个周期"],
-  "Осталось {n} эпох": ["{n} epochs left", "剩余 {n} 个周期"],
-  "скидка {n}": ["{n} discount", "折扣 {n}"],
   "эпоха {n}": ["epoch {n}", "第 {n} 周期"]
 }

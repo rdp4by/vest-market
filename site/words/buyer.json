@@ -30,7 +30,6 @@
   "Как выбирать предложения": ["How offers are chosen", "选择方式"],
   "Авто: лучшие предложения": ["Auto: best offers", "自动：最划算的奖励"],
   "Вручную": ["Manual", "手动"],
-  "Вручную: эпоха {n}": ["Manual: epoch {n}", "手动：第 {n} 周期"],
   "Купить": ["Buy", "买入"],
   "Купить {x}": ["Buy {x}", "买入 {x}"],
   "Купить за {x} GNK": ["Buy for {x} GNK", "以 {x} GNK 买入"],
@@ -47,6 +46,7 @@
   "Комиссии больше скидки": ["The fees exceed the discount", "手续费高于折扣"],
   "Комиссии больше скидки. Выгодно от {x} GNK": ["The fees exceed the discount. Pays off from {x} GNK", "手续费高于折扣，从 {x} GNK 起才划算"],
   "Выбранная награда больше не продаётся. Снова включён режим «Авто»": ["The reward you chose is no longer on sale. Switched back to Auto", "您选择的奖励已不在售，已切换回自动"],
+  "Свою награду купить нельзя. Снова включён режим «Авто»": ["You cannot buy your own reward. Switched back to Auto", "不能购买自己的奖励，已切换回自动"],
   "Назад к покупкам": ["Back to my purchases", "返回我的买入"],
 
   "GNK можно забрать": ["GNK ready to collect", "GNK 可领取"],

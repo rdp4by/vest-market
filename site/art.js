@@ -23,8 +23,8 @@
   var MORE = Math.sqrt(1 / 0.85);
   /* Поле вокруг знака: его лучи продолжаются вправо до краёв, влево расходятся круги. Показывать ли поле, решает страница (theme.css его прячет). */
   function halo() {
-    for (var arcs = '', r = 300; r <= 2400; r += 41) arcs += '<path d="M0 ' + (-r) + 'A' + r + ' ' + r + ' 0 0 0 0 ' + r + '"/>';
-    return '<g class="halo"><g class="far">' + rays(0, 0, 260 * MORE + 13, 2400, 0, 1.5, 120) + '</g><g class="rings">' + arcs + '</g></g>';
+    for (var arcs = '', r = 300; r <= 4200; r += 41) arcs += '<path d="M0 ' + (-r) + 'A' + r + ' ' + r + ' 0 0 0 0 ' + r + '"/>';
+    return '<g class="halo"><g class="far">' + rays(0, 0, 260 * MORE + 13, 4200, 0, 1.5, 120) + '</g><g class="rings">' + arcs + '</g></g>';
   }
   function emblem() {
     return svg('-300 -300 600 600', halo() + '<g class="rays">' + rays(0, 0, 0, 260 * MORE, 0, 1, 180, function (i) { return 'style="--i:' + i + '"'; }) + '</g>' +

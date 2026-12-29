@@ -554,7 +554,7 @@ var App = (function () {
   }
   async function enter(get, where) {
     const inside = $('purse').open;
-    try { use(await get()); $('purse').close(); tell(where, ''); } catch (e) {
+    try { const key = await get(); tell(where, ''); use(key); $('purse').close(); } catch (e) { // слова, что появятся уже с этим счётом, не стираем
       const said = C.explain(e), why = said === 'Подпись отменена' ? 'Подключение отменено' : said; /* подписывать ещё ничего не просили */
       if (inside) { text('purseSay', why); $('purseSay').classList.add('bad'); } else tell(where, why, true); }
   }

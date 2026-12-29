@@ -19,6 +19,8 @@
   let worth = [];      // покупки, из которых есть смысл забирать
   let scale = null;    // ползунок суммы: края и остановки (M.scale)
   let scaled = '';     // из чего они посчитаны
+  let own = null;      // сколько даёт «Всё»; null - не хватит и на наименьшую покупку (M.afford)
+  let held = null;     // ручку ползунка держат: {moved - сдвинули, told - за это время сайт сам сменил режим}
 
   /* ---------- мелочи ---------- */
   const sum = (list, f) => list.reduce((s, x) => s + f(x), 0n);
@@ -52,8 +54,10 @@
     const me = S.key && S.key.address, mine = purchases(), onSale = (S.slots || []).filter((s) => !s.old && s.opened != null && s.forSale && s.free && s.locked);
     const offers = M.offers(onSale.map(real), null, cfg).sort((a, b) => known(b) - known(a)); // чью доходность ещё не знаем - в конец
     const active = mine.some((p) => p.coming || pays(p)), form = more || !active;
-    if (picked && S.slots && !S.busy && !offers.some((o) => o.id === picked && o.miner !== me)) {
-      picked = null; App.say('bSay', 'Выбранная награда больше не продаётся. Снова включён режим «Авто»');
+    const chosen = offers.find((o) => o.id === picked);
+    if (picked && S.slots && !S.busy && !(chosen && chosen.miner !== me)) {
+      picked = null; if (held) held.told = true;
+      App.say('bSay', chosen ? 'Свою награду купить нельзя. Снова включён режим «Авто»' : 'Выбранная награда больше не продаётся. Снова включён режим «Авто»');
     }
     const others = offers.filter((o) => o.miner !== me), ready = others.filter(known), good = ready.filter((o) => o.apr > 0);
     pool = picked ? ready.filter((o) => o.id === picked) : good.length ? good : ready; // убыточное - только если выбрали его или другого нет
@@ -83,21 +87,20 @@
     App.text('bFrom', best ? 'Сегодня' : ''); App.text('bEnd', !best ? '' : wait ? '…' : dayOf(last));
 
     /* Режим виден всегда: «Авто» делит сумму между предложениями сам, вручную берут одно */
-    const own = offers.find((o) => o.id === picked);
-    App.show('bMode', !none); App.text('bOwn', own ? put('Вручную: эпоха {n}', { n: own.epoch }).replace(/([^:]) /g, '$1\u00a0') : 'Вручную'); // в две строки - только после двоеточия
-    for (const [id, on] of [['bAuto', !own], ['bOwn', !!own]]) { $(id).setAttribute('aria-pressed', on); $(id).disabled = S.busy; }
+    App.show('bMode', !none);
+    for (const [id, on] of [['bAuto', !picked], ['bOwn', !!picked]]) { $(id).setAttribute('aria-pressed', on); $(id).disabled = S.busy; }
     $('bSpend').readOnly = $('bGet').readOnly = S.busy; // что подписывают, то и на экране
     $(other).value = !seen ? '' : field(by === 'bSpend' ? C.formatGnk(seen.nominal) : cost(seen.spend));
-    drawSlide(by === 'bSpend' ? want : seen && seen.spend);
+    drawSlide(by === 'bSpend' || !found ? want : miss(found, want) > 0 && full(found) ? M.largest(pool, cfg) : found.spend); // просят больше, чем есть, - ручка справа, меньше наименьшей покупки - слева
     App.show('bPurse', !!S.key);
     App.text('bBalance', S.me ? put('На кошельке {x}', { x: App.gnk(S.me.balance) }) : '');
-    App.show('bMax', !!S.me && !!best && S.me.balance > BigInt(cfg.keepForFees));
+    App.show('bMax', own != null);
     App.text('bTerm', !best ? '' : wait ? '…' : put(C.plural(last + 1, 'за {n} эпоху, до {day}', 'за {n} эпохи, до {day}', 'за {n} эпох, до {day}'), { n: last + 1, day: dayOf(last) }));
     App.show('bFinal', !!best);
 
     const n = seen ? seen.picks.length : 0, off = seen ? 1 - Number(seen.spend - seen.fee) / Number(seen.nominal) : best ? M.discount(best.rate, best.n) : null;
     $('bRows').replaceChildren(...none ? [] : [
-      App.row(n > 1 ? put('Из {n} наград', { n }) : 'Из награды', App.el('span', {}, n ? epochsOf(seen.picks) : '—')),
+      App.row(n > 1 ? put('Из {n} наград', { n }) : 'Из награды', App.el('span', {}, best && (n || picked) ? epochsOf(from) : '—')),
       App.row('Скидка', off == null ? '—' : App.pct(off * 100)),
       App.row('Комиссия рынка, уже в сумме', seen ? App.fee(seen.fee) : '—'),
       App.row('Забирать выгоднее', seen ? pace(seen) : '—'),
@@ -113,10 +116,11 @@
     const note = why ? (!S.key && typed ? why : '') : seen.profit <= 0n ? costly(seen) : '';
     App.text('bNote', note); App.show('bNote', !!note);
   }
-  /* Ползунок - линия под суммой. Края и остановки считаем заново, только когда изменились предложения или остаток */
+  /* Ползунок - линия под суммой. Края и остановки считаем заново, только когда изменились предложения или остаток. Пока ручку держат, шкала под ней
+   * прежняя: иначе сдвиг на точку менял бы сумму в разы */
   function drawSlide(spend) {
     const slide = $('bSlide'), balance = S.me && S.me.balance, now = [balance, ...pool.flatMap((o) => [o.id, o.locked, o.n, o.rate, o.free, !!o.flows])].join();
-    if (now !== scaled) { scaled = now; scale = pool.length ? M.scale(pool, cfg, balance) : null; if (scale) slide.max = scale.count; }
+    if (now !== scaled && !held) { scaled = now; own = M.afford(pool, cfg, balance); scale = pool.length ? M.scale(pool, cfg, own) : null; if (scale) slide.max = scale.count; }
     App.show('bSlide', !!scale); slide.disabled = S.busy;
     if (scale) { slide.value = scale.of(spend); slide.style.setProperty('--r', slide.value / scale.count); slide.setAttribute('aria-valuetext', App.gnk(spend || 0n)); }
   }
@@ -131,6 +135,8 @@
     const got = by === 'bSpend' ? found.spend : found.nominal;
     return got + CENT < want && got * 100n < want * 99n ? 1 : got * 100n > want * 101n ? -1 : 0; // CENT: названное на кнопке округлено вверх до сотой
   }
+  /* Больше этого не купить: рынок кончился */
+  const full = (found) => found.spend * 100n >= M.largest(pool, cfg) * 99n;
   /* Почему купить нельзя; '' - можно */
   function reason(offers, typed, want, found) {
     if (waiting) return 'Загружаю…';
@@ -138,11 +144,10 @@
     if (!typed || want === 0n) return 'Введите сумму';
     if (want == null) return 'Проверьте сумму';
     const n = found.picks.length, off = miss(found, want);
-    if (!n || off < 0) return put('Не меньше {x} GNK', { x: cost(n ? found.nominal : M.smallest(pool, cfg)) });
+    if (!n || off < 0) { const least = M.smallest(pool, cfg); return put(n && least < found.spend ? 'Ближайшая сумма {x} GNK' : 'Не меньше {x} GNK', { x: cost(n ? found.nominal : least) }); }
     if (off) {
       /* Меньше, чем просили: либо больше не купить, либо остаток суммы меньше наименьшей покупки в остальных наградах */
-      const gap = M.largest(pool, cfg) * 99n > found.spend * 100n;
-      return put(gap ? 'Ближайшая сумма {x} GNK' : picked ? 'В этой награде осталось на {x} GNK'
+      return put(!full(found) ? 'Ближайшая сумма {x} GNK' : picked ? 'В этой награде осталось на {x} GNK'
         : n === cfg.maxBuys && n < pool.length ? 'За один раз не больше чем на {x} GNK' : 'В продаже только на {x} GNK', { x: cost(by === 'bGet' ? found.nominal : found.spend) });
     }
     if (!S.key) return '';
@@ -161,8 +166,8 @@
     return away.length ? { all: away.length === picks.length, y: App.vgnk(sum(away, (p) => p.nominal)), to: App.list(new Set(away.map(home))) } : null;
   }
   /* «эпохи 501», «эпох 501, 500 и других» */
-  function epochsOf(picks) {
-    const list = [...new Set(picks.map((p) => p.slot.epoch))];
+  function epochsOf(slots) {
+    const list = [...new Set(slots.map((s) => s.epoch))];
     if (list.length === 1) return put('эпохи {n}', { n: list[0] });
     return list.length > 3 ? put('эпох {list} и других', { list: App.list(list.slice(0, 2)) }) : put('эпох {list}', { list: App.list(list) });
   }
@@ -349,7 +354,7 @@
   }
 
   /* ---------- действия ---------- */
-  function change(f, then = App.draw) { if (S.busy) return; f(); more = true; App.say('bSay', ''); then(); }
+  function change(f, then = App.draw) { if (S.busy) return; f(); more = true; if (!held || !held.told) App.say('bSay', ''); then(); }
   function choose(id) {
     change(() => { picked = id; });
     if (PHONE.matches) $('bForm').scrollIntoView(); else scrollTo(0, 0);
@@ -357,23 +362,30 @@
   }
   for (const id of ['bSpend', 'bGet']) $(id).oninput = () => change(() => { by = id; });
   $('bAuto').onclick = () => { if (picked) change(() => { picked = null; }); };
-  /* Сначала - лучшая из наград, куда сумма входит целиком, а без суммы - верхняя в таблице. Другую выбирают там же */
+  /* Без суммы - верхняя в таблице. Другую выбирают там же */
   $('bOwn').onclick = () => {
     const want = C.parseGnk($(by).value.trim());
-    if (picked || !pool.length) return;
-    const [one] = want ? M.plan(pool, by === 'bSpend' ? { spend: want } : { nominal: want }, { ...cfg, maxBuys: 1 }).picks : [];
-    change(() => { picked = (one ? one.slot : pool[0]).id; });
+    if (!picked && pool.length) change(() => { picked = (want ? M.single(pool, by === 'bSpend' ? { spend: want } : { nominal: want }, cfg) : pool[0]).id; });
   };
   const give = (v, then) => change(() => { by = 'bSpend'; $(by).value = field(C.formatGnk(v, 2)); }, then);
-  $('bMax').onclick = () => give(M.afford(pool, cfg, S.me.balance));
+  $('bMax').onclick = () => give(own);
   /* Подбор из многих наград считается дольше кадра. Тогда за ручкой бежит только сумма, а остальное - как только ручка остановилась */
   let took = 0, later = 0;
   function recount() { clearTimeout(later); later = 0; const from = performance.now(); App.draw(); took = performance.now() - from; }
   $('bSlide').oninput = () => {
-    const slide = $('bSlide'); slide.style.setProperty('--r', slide.value / scale.count);
+    const slide = $('bSlide'); slide.style.setProperty('--r', slide.value / scale.count); if (held) held.moved = true;
     give(scale.at(Number(slide.value)), took < 20 ? recount : () => { clearTimeout(later); later = setTimeout(recount, 90); });
   };
   $('bSlide').onchange = () => { if (later) recount(); };
+  /* Ручка уже на краю, а в поле пусто или больше, чем есть: о таком нажатии браузер не сообщает */
+  function edge() {
+    const at = Number($('bSlide').value);
+    if (scale && (at === 0 || at === scale.count) && !(by === 'bSpend' && C.parseGnk($('bSpend').value) === scale.at(at))) give(scale.at(at));
+  }
+  $('bSlide').onkeyup = (e) => { if (/^(Arrow|Page|Home|End)/.test(e.key)) edge(); };
+  $('bSlide').onpointerdown = () => { held = {}; };
+  const release = () => { if (!held) return; const { moved, told } = held; held = null; if (moved || told) recount(); else edge(); };
+  addEventListener('pointerup', release); addEventListener('pointercancel', release);
   $('bForm').onsubmit = (e) => { e.preventDefault(); if (later) recount(); buy(); };
   $('bTake').onclick = take;
   $('bHome').onclick = home;

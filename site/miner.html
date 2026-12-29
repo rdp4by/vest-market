@@ -19,7 +19,7 @@
 @media (min-width:821px){
   #mForm:has(#mAsk:not([hidden])){align-self:var(--fit);display:flex;flex-direction:column}
   #mAsk:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--gap)}
-  #mAsk .ask{display:grid;align-content:start;grid:auto/auto minmax(0,1fr);grid:subgrid/auto minmax(0,1fr);grid-row:span 3;column-gap:clamp(14px,1.4vw,28px);margin:0}#mAsk :is(label,.label,#mApr,.way){grid-column:1/-1}
+  #mAsk .ask{display:grid;align-content:start;grid:auto/auto minmax(0,1fr);grid:subgrid/auto minmax(0,1fr);grid-row:span 3;column-gap:clamp(14px,1.4*var(--u),28px);margin:0}#mAsk :is(label,.label,#mApr,.way){grid-column:1/-1}
   #mAsk .field2{width:calc(var(--num)*1.9 + 40px)}#mAsk :is(.slide,.way){align-self:center;margin:0}
   #mCount :is(button,input){min-height:max(44px,var(--num) - 6px);font:800 calc(var(--num)*.5)/1 var(--display)}
   #mApr{display:flex;align-items:center;min-height:var(--step);font-size:16px;white-space:nowrap}

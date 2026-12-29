@@ -100,6 +100,8 @@ const preload = (lang, up) => ['sofia-sans-latin', 'sofia-sans-extra-condensed-l
   .map((f) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="${font(f, up)}">\n`).join('');
 /* Браузеры до 2022 года не знают svh, высоты окна без полосы адреса: им вместо неё vh. Замена одна на всю страницу, поэтому при сборке svh пишется через --svh. В условиях @media var() не работает: их не трогаем */
 const SVH_JS = `if(!(window.CSS&&CSS.supports&&CSS.supports('height','1svh')))document.documentElement.style.setProperty('--svh','1vh')`;
+/* Шаг и просвет полос на графике (faq.html, .comb) - целое число точек экрана. Дробный просвет браузер рисует то в одну точку, то в две, и по графику идут пятна. Сменили масштаб - счёт заново */
+const BARS_JS = `(function(){function f(){var d=window.devicePixelRatio||1,n=Math.max(4,Math.round(7.3*d)),s=document.documentElement.style;s.setProperty('--bar',n/d+'px');s.setProperty('--gap',Math.max(1,Math.round(n*.24))/d+'px')}f();addEventListener('resize',f)})()`;
 const heights = (css) => css.split(/(@media[^{]*\{)/).map((part) => part.startsWith('@media') ? part : part.replace(/(-?\d*\.?\d+)svh\b/g, 'calc($1*var(--svh,1svh))')).join('');
 /* Тема ставится до показа страницы, чтобы не мигало белым. Выбор запоминается, без выбора тема светлая. */
 const TONE_JS = `(function(){var d=document,r=d.documentElement,k='vest-tone';function set(v){if(v)r.dataset.tone='dark';else delete r.dataset.tone;var b=d.querySelector('.tone');if(b)b.setAttribute('aria-pressed',v)}
@@ -150,7 +152,7 @@ function page(to, lang, cfg) {
   html = html.replace(/<title>[^<]*<\/title>\n?|<meta name="description"[^>]*>\n?/g, '')
     .replace('<html lang="ru">', `<html lang="${LANGS[lang][0]}">`)
     .replace(/<style>([\s\S]*?)<\/style>/g, (_, css) => `<style>${heights(css)}</style>`)
-    .replace('</head>', () => `<script>${SVH_JS}</script>\n<script>${TONE_JS}</script>\n</head>`)
+    .replace('</head>', () => `<script>${SVH_JS}</script>\n${html.includes('.comb{') ? `<script>${BARS_JS}</script>\n` : ''}<script>${TONE_JS}</script>\n</head>`)
     .replace('<meta name="referrer"', () => intro + '<meta name="referrer"')
     .replace(/<!--art:(\w+)-->/g, (_, name) => art[name] ? art[name]() : fail(`${PAGES[to]}: нет рисунка ${name}`))
     .replace(/<!--CALC:(\w+)-->/g, (_, name) => CALC[name] ? CALC[name](require('./market.js'), cfg) : fail(`${PAGES[to]}: faq-calc.cjs не знает ${name}`))

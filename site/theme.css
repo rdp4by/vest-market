@@ -3,12 +3,12 @@
   color-scheme:light;
   --now:#ff7a2f; --later:#2e1033; --ray:#f7c6da; --paper:#fbf6fa; --mute:#705a6e; --line:#e2d3df; --bad:#a8201a;
   /* белые участки: только они темнеют в тёмной теме */
-  --bg:var(--paper); --ink:var(--later); --panel:#fff; --soft:#f1e6ee; --soft2:#ecdbe7; --ghost:#c9b5c4; --rest:#f3cdb3; --tab:var(--paper); --tty:#1c0a1f; --btn:var(--later); --btnink:var(--paper);
+  --bg:var(--paper); --ink:var(--later); --panel:#fff; --soft:#f1e6ee; --soft2:#ecdbe7; --ghost:#c9b5c4; --tab:var(--paper); --tty:#1c0a1f; --btn:var(--later); --btnink:var(--paper);
   --display:"Sofia Sans Extra Condensed","Arial Narrow",Impact,sans-serif;
   --text:"Sofia Sans","Segoe UI",system-ui,sans-serif;
   --mono:ui-monospace,Consolas,monospace;
 }
-[data-tone=dark]{color-scheme:dark;--bg:#170a1a;--ink:var(--paper);--panel:#211026;--soft:#36213c;--soft2:#452c4c;--ghost:#6d5672;--rest:#7c4628;--tab:#553a5c;--tty:#0b020d;--btn:var(--ray);--btnink:var(--later);--mute:#b9a3b5;--line:#48324d;--bad:#ff9d9d}
+[data-tone=dark]{color-scheme:dark;--bg:#170a1a;--ink:var(--paper);--panel:#211026;--soft:#36213c;--soft2:#452c4c;--ghost:#6d5672;--tab:#553a5c;--tty:#0b020d;--btn:var(--ray);--btnink:var(--later);--mute:#b9a3b5;--line:#48324d;--bad:#ff9d9d}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
@@ -50,11 +50,12 @@ svg{display:block}
 .langs a[aria-current]{background:var(--ray);color:var(--later)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* ---------- размеры страниц ---------- */
-/* Поле от края окна, одно на всех страницах. На широком окне содержимое идёт от поля до поля: рамок по центру нет. */
-:root{--edge:clamp(20px,4vw,104px)}
+/* Страница не шире 1700 точек: в широком окне она стоит посередине, а цветные поля идут до краёв окна. --u - сотая доля её ширины, --out - сколько
+ * остаётся с каждой стороны, --edge - поле от края окна до содержимого, одно на всех страницах. */
+:root{--u:min(1vw,17px);--out:calc(50vw - 50*var(--u));--edge:calc(var(--out) + clamp(20px,4*var(--u),104px))}
 /* Размеры ниже первого экрана, одни на всех страницах. Первый экран - плакат, дальше спокойнее: заголовок раздела заметно меньше плакатного,
  * цифры не крупнее цифр первого экрана. --h2 раздел и вход, --h3 подзаголовок и таблица, --fig главная цифра, --cell число в таблице. */
-:root{--h2:clamp(38px,2.1vw + 26px,72px);--h3:clamp(26px,.55vw + 22px,34px);--fig:clamp(44px,3.9vw + 2px,88px);--cell:clamp(23px,.25vw + 21px,27px)}
+:root{--h2:clamp(38px,2.1*var(--u) + 26px,72px);--h3:clamp(26px,.55*var(--u) + 22px,34px);--fig:clamp(44px,3.9*var(--u) + 2px,88px);--cell:clamp(23px,.25*var(--u) + 21px,27px)}
 h3{word-spacing:.06em} /* узкий шрифт в мелком размере почти теряет пробел */
 /* Китайский заголовок переносится по знаку препинания или там, где в переводе стоит \u200b, а не посреди слова */
 :lang(zh) :is(h1,h2,h3){word-break:keep-all;overflow-wrap:anywhere}
