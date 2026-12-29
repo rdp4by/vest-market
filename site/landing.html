@@ -250,7 +250,7 @@ td a{display:inline-flex;align-items:center;min-height:44px;font:600 18px/1.3 va
     cell('off', percent(M.discount(t.rate, t.n) * 100), '', 'Скидка');
     const link = document.createElement('a');
     link.href = CFG.explorer.tx + t.hash;
-    link.rel = 'noopener';
+    link.target = '_blank'; link.rel = 'noopener';
     link.textContent = C.date(t.time, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: undefined });
     cell('when', '').append(link);
     return tr;
