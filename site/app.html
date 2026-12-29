@@ -34,6 +34,8 @@ document.body.className = { '#buyer': 'buyer', '#miner': 'miner', '#history': 'h
 <dialog id="purse" aria-label="Кошелёк"><div id="purseBody"></div><p class="say" id="purseSay" role="status"></p></dialog>
 <div id="strip" role="status" hidden><span id="stripText"></span><button type="button" class="cross" id="stripX" aria-label="Закрыть" hidden></button></div>
 
+<script>/* какая таблица была видна в прошлый раз: верх страницы сразу нужной высоты, ещё до запуска кода */
+try { for (const page of ['pageBuyer', 'pageMiner']) { const was = localStorage.getItem('vest-table-' + page); if (was !== null) for (const e of document.querySelectorAll('#' + page + ' .wide')) e.hidden = e.id !== was; } } catch { /* хранилище закрыто */ }</script>
 <script>var VestConfig = /*CONFIG*/null;</script>
 <script>/*CORE*/</script>
 <script>/*MARKET*/</script>

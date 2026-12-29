@@ -2,7 +2,7 @@
  * Суммы - BigInt в ngonka, доли, эпохи и ставки - Number. Слот - вид из core.js: {id, old, miner, epoch, vault, rate, forSale, opened, free, locked, n...}. */
 var VestMarket = (function () {
   'use strict';
-  const { oops, concat, sha256, u64, addressBytes, bech32, declared } = typeof module !== 'undefined' ? require('./core.js') : VestCore;
+  const { UNIT, oops, concat, sha256, u64, addressBytes, isAddress, bech32, declared } = typeof module !== 'undefined' ? require('./core.js') : VestCore;
   const ALL = 1000000, PPM = 1000000n; /* весь слот - миллион долей */
   const MIN_BUY = 1000, VESTING = 180, AHEAD = 40;
   const MAX_RATE = 5555; /* 10^6 / 180: самая далёкая порция не может стоить меньше нуля */
@@ -182,6 +182,29 @@ var VestMarket = (function () {
     return { picks, spend, nominal: sum(picks, 'nominal'), fee: sum(picks, 'fee'), network: fees, reserve: network(k), profit: sum(picks, 'nominal') - spend - fees, apr, times, flows,
       short: miss * 100n > asked && picks.length > 0 && picks.every((p) => p.shares === p.slot.free), breakEven: breakEven(offers, network(1), cfg) };
   }
+  /* Самая маленькая покупка: 0,1 % награды или весь её остаток */
+  const smallest = (offers, cfg) => offers.map((o) => total(o.locked, o.n, o.rate, Math.min(o.free, MIN_BUY), cfg)).reduce((a, x) => x < a ? x : a);
+  /* Самая большая: всё, что продаётся, сколько войдёт в одну транзакцию */
+  const largest = (offers, cfg) => plan(offers, { spend: offers.reduce((s, o) => s + total(o.locked, o.n, o.rate, o.free, cfg), 0n) }, cfg).spend;
+  /* На сколько хватит GNK на кошельке, до сотых: из них платят и комиссии сети, а чем больше наград в покупке, тем они выше. Столько не продаётся -
+   * весь остаток на рынке. */
+  const CENT = UNIT / 100n, up = (v) => (v + CENT - 1n) / CENT * CENT;
+  function afford(offers, cfg, balance) {
+    let spend = balance - BigInt(cfg.keepForFees), most = plan(offers, { spend }, cfg);
+    while (most.spend + most.reserve > balance) most = plan(offers, { spend: spend = balance - most.reserve }, cfg);
+    return most.short ? up(most.spend) : spend / CENT * CENT;
+  }
+  /* Ползунок суммы. Левый край - наименьшая покупка, правый - самая большая, на которую хватит и GNK на кошельке, и предложений. На кошельке мало или
+   * его нет - правый край по предложениям: посчитать можно и без денег. Между краями до 500 круглых сумм: at(i) - сумма, of(spend) - её место.
+   * null - покупка возможна только одна. */
+  function scale(offers, cfg, balance) {
+    const low = up(smallest(offers, cfg)), own = balance > BigInt(cfg.keepForFees) ? afford(offers, cfg, balance) : 0n, top = own > low ? own : up(largest(offers, cfg));
+    if (top <= low) return null;
+    const part = (top - low) / 200n, tens = 10n ** BigInt(String(part).length - 1), step = [CENT, ...[1n, 2n, 5n].map((k) => k * tens)].filter((x) => x === CENT || x <= part).reduce((a, x) => x > a ? x : a);
+    const first = (low / step + 1n) * step, count = first < top ? 1 + Number((top - first + step - 1n) / step) : 1;
+    return { count, at: (i) => i <= 0 ? low : i >= count ? top : first + step * BigInt(i - 1),
+      of: (spend) => !spend || spend <= low ? 0 : spend >= top ? count : Math.min(count - 1, Math.max(1, 1 + Math.round(Number(spend - first) / Number(step)))) };
+  }
   /* С какой суммы хоть одно предложение приносит прибыль после всех комиссий; null - ни одно */
   function breakEven(offers, network, cfg) {
     const profit = (o, shares) => nominal(o.locked, shares) - total(o.locked, o.n, o.rate, shares, cfg) - network;
@@ -247,7 +270,16 @@ var VestMarket = (function () {
     return bech32('gonka', await sha256(concat([await sha256(text('module')), key])));
   }
 
-  return { price, marketFee, total, nominal, least, discount, rateFor, sharesForSpend, sharesForNominal, perYear, apr, claimTimes, outcome, paysIn, offerApr, withFlows, portions, offers, usual, about, plan, slotState, createPlan, openCheck, lateRate, vaultAddress,
+  /* ---------- намерения купить ---------- */
+  /* Ответ сайта VestSwap: {items: [{address, amount, discountBps, updatedAt}]}. Сервер чужой: строку, где хоть что-то не того вида, пропускаем.
+   * Больше 50 % рынок не позволяет. Сверху - кому хватит меньшей скидки, из равных - у кого больше GNK. */
+  function intents({ items }) {
+    const good = (x) => x && isAddress(x.address) && /^[1-9]\d{0,23}$/.test(x.amount) && Number.isInteger(x.discountBps) && x.discountBps >= 0 && x.discountBps <= 5000 && Date.parse(x.updatedAt) > 0;
+    return items.filter(good).map((x) => ({ address: x.address, amount: BigInt(x.amount), discount: x.discountBps / 100, at: Date.parse(x.updatedAt) }))
+      .sort((a, b) => a.discount - b.discount || Number(b.amount - a.amount));
+  }
+
+  return { intents, price, marketFee, total, nominal, least, discount, rateFor, sharesForSpend, sharesForNominal, perYear, apr, claimTimes, outcome, paysIn, offerApr, withFlows, portions, offers, usual, about, plan, smallest, largest, afford, scale, slotState, createPlan, openCheck, lateRate, vaultAddress,
     ALL, MIN_BUY, MAX_RATE };
 })();
 if (typeof module !== 'undefined') module.exports = VestMarket;

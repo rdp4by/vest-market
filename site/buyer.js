@@ -9,8 +9,7 @@
   const PHONE = matchMedia('(max-width:820px)');
 
   let by = 'bSpend';   // поле, в котором пишут; второе считается
-  let picked = null;   // номер выбранной награды; null - подбор из всех
-  let chip = '';       // что сейчас написано на выбранном
+  let picked = null;   // номер выбранной награды; null - режим «Авто», подбор из всех
   let more = false;    // форма открыта поверх покупок
   let all = false;     // таблица предложений раскрыта целиком
   let several = false; // на рынке не один майнер
@@ -18,6 +17,8 @@
   let waiting = true;  // подбирать пока не из чего: ответ сети ещё идёт
   let plan = null;     // покупка, которую видит человек; null - купить нельзя
   let worth = [];      // покупки, из которых есть смысл забирать
+  let scale = null;    // ползунок суммы: края и остановки (M.scale)
+  let scaled = '';     // из чего они посчитаны
 
   /* ---------- мелочи ---------- */
   const sum = (list, f) => list.reduce((s, x) => s + f(x), 0n);
@@ -52,7 +53,7 @@
     const offers = M.offers(onSale.map(real), null, cfg).sort((a, b) => known(b) - known(a)); // чью доходность ещё не знаем - в конец
     const active = mine.some((p) => p.coming || pays(p)), form = more || !active;
     if (picked && S.slots && !S.busy && !offers.some((o) => o.id === picked && o.miner !== me)) {
-      picked = null; App.say('bSay', 'Выбранная награда больше не продаётся. Подбор снова из всех');
+      picked = null; App.say('bSay', 'Выбранная награда больше не продаётся. Снова включён режим «Авто»');
     }
     const others = offers.filter((o) => o.miner !== me), ready = others.filter(known), good = ready.filter((o) => o.apr > 0);
     pool = picked ? ready.filter((o) => o.id === picked) : good.length ? good : ready; // убыточное - только если выбрали его или другого нет
@@ -62,8 +63,8 @@
     App.show('bForm', form); App.show('bHave', !form); App.show('bBack', active);
     if (form) drawForm(offers); else drawHave(mine);
     const listed = active ? !form && mine.length > 1 : mine.length > 0; /* всё получено - таблица остаётся, иначе покупка пропала бы с глаз */
-    App.show('bMine', listed);
-    App.table('bMineList', MINE, listed ? mine : [], '');
+    App.wide('bMine', listed);
+    App.table('bMineList', MINE, listed ? mine : [], 'Загружаю…');
     drawOffers(offers, me);
   }
 
@@ -81,10 +82,13 @@
     App.text('bUnder', none ? why : wait || seen || picked || best.apr > 0 ? 'годовых после комиссий' : 'Выгодных предложений сейчас нет');
     App.text('bFrom', best ? 'Сегодня' : ''); App.text('bEnd', !best ? '' : wait ? '…' : dayOf(last));
 
-    const name = picked && best ? put('Награда эпохи {n}', { n: best.epoch }) : '';
-    if (name !== chip) App.chip('bPicked', chip = name, () => { change(() => { picked = null; }); if (!PHONE.matches) $(by).focus(); });
+    /* Режим виден всегда: «Авто» делит сумму между предложениями сам, вручную берут одно */
+    const own = offers.find((o) => o.id === picked);
+    App.show('bMode', !none); App.text('bOwn', own ? put('Вручную: эпоха {n}', { n: own.epoch }).replace(/([^:]) /g, '$1\u00a0') : 'Вручную'); // в две строки - только после двоеточия
+    for (const [id, on] of [['bAuto', !own], ['bOwn', !!own]]) { $(id).setAttribute('aria-pressed', on); $(id).disabled = S.busy; }
     $('bSpend').readOnly = $('bGet').readOnly = S.busy; // что подписывают, то и на экране
     $(other).value = !seen ? '' : field(by === 'bSpend' ? C.formatGnk(seen.nominal) : cost(seen.spend));
+    drawSlide(by === 'bSpend' ? want : seen && seen.spend);
     App.show('bPurse', !!S.key);
     App.text('bBalance', S.me ? put('На кошельке {x}', { x: App.gnk(S.me.balance) }) : '');
     App.show('bMax', !!S.me && !!best && S.me.balance > BigInt(cfg.keepForFees));
@@ -109,6 +113,13 @@
     const note = why ? (!S.key && typed ? why : '') : seen.profit <= 0n ? costly(seen) : '';
     App.text('bNote', note); App.show('bNote', !!note);
   }
+  /* Ползунок - линия под суммой. Края и остановки считаем заново, только когда изменились предложения или остаток */
+  function drawSlide(spend) {
+    const slide = $('bSlide'), balance = S.me && S.me.balance, now = [balance, ...pool.flatMap((o) => [o.id, o.locked, o.n, o.rate, o.free, !!o.flows])].join();
+    if (now !== scaled) { scaled = now; scale = pool.length ? M.scale(pool, cfg, balance) : null; if (scale) slide.max = scale.count; }
+    App.show('bSlide', !!scale); slide.disabled = S.busy;
+    if (scale) { slide.value = scale.of(spend); slide.style.setProperty('--r', slide.value / scale.count); slide.setAttribute('aria-valuetext', App.gnk(spend || 0n)); }
+  }
   /* Как часто забирать, чтобы вышли показанные годовые */
   function pace({ times, flows }) {
     const n = Math.round((lastIn(flows) + 1) / times.length);
@@ -127,10 +138,10 @@
     if (!typed || want === 0n) return 'Введите сумму';
     if (want == null) return 'Проверьте сумму';
     const n = found.picks.length, off = miss(found, want);
-    if (!n || off < 0) return put('Не меньше {x} GNK', { x: cost(n ? found.nominal : least()) });
+    if (!n || off < 0) return put('Не меньше {x} GNK', { x: cost(n ? found.nominal : M.smallest(pool, cfg)) });
     if (off) {
       /* Меньше, чем просили: либо больше не купить, либо остаток суммы меньше наименьшей покупки в остальных наградах */
-      const most = M.plan(pool, { spend: sum(pool, (o) => M.total(o.locked, o.n, o.rate, o.free, cfg)) }, cfg), gap = most.spend * 99n > found.spend * 100n;
+      const gap = M.largest(pool, cfg) * 99n > found.spend * 100n;
       return put(gap ? 'Ближайшая сумма {x} GNK' : picked ? 'В этой награде осталось на {x} GNK'
         : n === cfg.maxBuys && n < pool.length ? 'За один раз не больше чем на {x} GNK' : 'В продаже только на {x} GNK', { x: cost(by === 'bGet' ? found.nominal : found.spend) });
     }
@@ -141,8 +152,6 @@
     if (found.spend > S.me.balance) return 'Не хватает GNK';
     return found.spend + found.reserve > S.me.balance ? 'Не хватает GNK на комиссию сети' : ''; // и на вывод: без GNK порции не забрать
   }
-  /* Самая маленькая покупка: 0,1 % награды или весь её остаток */
-  const least = () => pool.map((o) => M.total(o.locked, o.n, o.rate, Math.min(o.free, M.MIN_BUY), cfg)).reduce((a, x) => x < a ? x : a);
   /* Граница - в том поле, где пишут */
   const costly = (p) => p.breakEven > p.spend ? put('Комиссии больше скидки. Выгодно от {x} GNK', { x: C.formatGnk((by === 'bSpend' ? p.breakEven : M.plan(pool, { spend: p.breakEven }, cfg).nominal) + C.UNIT / 10n - 1n, 1) }) : 'Комиссии больше скидки';
   /* Адрес получения у покупателя один на всю награду. На другом сайте в неё могли вписать чужой, и новая покупка в ней пойдёт туда же.
@@ -235,12 +244,12 @@
     { name: '', cell: (o) => [o.take ? App.el('span', {}, put('берём {x}', { x: App.vgnk(o.take.nominal) })) : '',
       o.mine ? 'ваша' : o.id === picked ? { text: 'Убрать выбор', on: () => change(() => { picked = null; }) } : { text: 'Выбрать', on: () => choose(o.id) }] },
   ];
-  /* Лучшие сверху. Длинный список свёрнут, но награды из подбора видны всегда. */
+  /* Лучшие сверху. Длинный список свёрнут, но награды из подбора видны всегда. Продавать нечего - нет и таблицы: об этом сказано на шкале и на кнопке. */
   function drawOffers(offers, me) {
     const size = PHONE.matches ? 5 : 10, take = (o) => plan && plan.picks.find((p) => p.slot.id === o.id);
     const rows = offers.map((o) => ({ ...o, key: o.id, take: take(o), on: !!take(o) || o.id === picked, mine: o.miner === me }));
     const main = rows.filter((r, i) => i < size || r.on), shown = all ? rows : main;
-    askNext(shown); App.table('bOffers', OFFERS, shown, S.slots ? 'Сейчас ничего не продаётся' : 'Загружаю…');
+    App.wide('bSale', rows.length > 0); askNext(shown); App.table('bOffers', OFFERS, shown, 'Загружаю…');
     App.show('bAll', main.length < rows.length); App.button('bAll', all ? 'Свернуть' : put('Показать все {n}', { n: rows.length }));
   }
 
@@ -340,21 +349,32 @@
   }
 
   /* ---------- действия ---------- */
-  function change(f) { if (S.busy) return; f(); more = true; App.say('bSay', ''); App.draw(); }
+  function change(f, then = App.draw) { if (S.busy) return; f(); more = true; App.say('bSay', ''); then(); }
   function choose(id) {
     change(() => { picked = id; });
     if (PHONE.matches) $('bForm').scrollIntoView(); else scrollTo(0, 0);
     $(plan ? 'bGo' : by).focus({ preventScroll: true });
   }
   for (const id of ['bSpend', 'bGet']) $(id).oninput = () => change(() => { by = id; });
-  /* Всё, кроме GNK на комиссии сети; чем больше наград в покупке, тем они выше. Столько не продаётся - весь остаток на рынке. */
-  $('bMax').onclick = () => {
-    const { balance } = S.me;
-    let spend = balance - BigInt(cfg.keepForFees), most = M.plan(pool, { spend }, cfg);
-    while (most.spend + most.reserve > balance) most = M.plan(pool, { spend: spend = balance - most.reserve }, cfg);
-    change(() => { by = 'bSpend'; $(by).value = field(most.short ? cost(most.spend) : C.formatGnk(spend, 2)); });
+  $('bAuto').onclick = () => { if (picked) change(() => { picked = null; }); };
+  /* Сначала - лучшая из наград, куда сумма входит целиком, а без суммы - верхняя в таблице. Другую выбирают там же */
+  $('bOwn').onclick = () => {
+    const want = C.parseGnk($(by).value.trim());
+    if (picked || !pool.length) return;
+    const [one] = want ? M.plan(pool, by === 'bSpend' ? { spend: want } : { nominal: want }, { ...cfg, maxBuys: 1 }).picks : [];
+    change(() => { picked = (one ? one.slot : pool[0]).id; });
   };
-  $('bForm').onsubmit = (e) => { e.preventDefault(); buy(); };
+  const give = (v, then) => change(() => { by = 'bSpend'; $(by).value = field(C.formatGnk(v, 2)); }, then);
+  $('bMax').onclick = () => give(M.afford(pool, cfg, S.me.balance));
+  /* Подбор из многих наград считается дольше кадра. Тогда за ручкой бежит только сумма, а остальное - как только ручка остановилась */
+  let took = 0, later = 0;
+  function recount() { clearTimeout(later); later = 0; const from = performance.now(); App.draw(); took = performance.now() - from; }
+  $('bSlide').oninput = () => {
+    const slide = $('bSlide'); slide.style.setProperty('--r', slide.value / scale.count);
+    give(scale.at(Number(slide.value)), took < 20 ? recount : () => { clearTimeout(later); later = setTimeout(recount, 90); });
+  };
+  $('bSlide').onchange = () => { if (later) recount(); };
+  $('bForm').onsubmit = (e) => { e.preventDefault(); if (later) recount(); buy(); };
   $('bTake').onclick = take;
   $('bHome').onclick = home;
   $('bMore').onclick = () => { more = true; App.draw(); $(by).focus(); };

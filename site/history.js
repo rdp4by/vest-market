@@ -98,9 +98,9 @@
   const coming = (x) => M.nominal(x.slot.locked, x.shares);
   const two = (value, more) => App.el('span', { class: 'hTwo' }, value, more ? App.el('small', {}, more) : null);
   const link = (href, name, title) => App.el('a', { href, title, target: '_blank', rel: 'noopener' }, name);
-  /* Дата и время - по часам читателя. Год пишем, только когда без него не понять */
-  const local = (t, o) => C.date(t, { timeZone: undefined, ...o }), clock = (t) => new Date(t).toTimeString().slice(0, 5);
-  const when = (x) => two(link(cfg.explorer.tx + x.hash, local(x.time, { day: 'numeric', month: 'long', ...(Date.now() - x.time > 300 * 864e5 && { year: 'numeric' }) })), clock(x.time));
+  /* Дата и время - по часам читателя */
+  const clock = (t) => new Date(t).toTimeString().slice(0, 5);
+  const when = (x) => two(link(cfg.explorer.tx + x.hash, C.dayAt(x.time)), clock(x.time));
   /* Адрес - как на странице покупателя: только когда майнеров на рынке несколько */
   const reward = (slot) => App.el('span', { class: 'bName' }, put('эпоха {n}', { n: slot.epoch }), several && slot.miner !== S.key.address ? App.el('small', { title: slot.miner }, App.short(slot.miner)) : null);
   function rewards(slots) {

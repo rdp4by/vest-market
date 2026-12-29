@@ -24,6 +24,7 @@
  *      App.$('bGo')                       сам элемент
  *      App.text('bEnd', '25 июня')        надпись. Всё, что пришло из сети, показывать только так: разметка в ней не сработает
  *      App.show('bForm', true)            показать или спрятать
+ *      App.wide('bSale', rows.length > 0) то же для таблицы под первым экраном: она видна, когда в ней есть строки. Пока сеть не ответила, не меняется
  *      App.big('bReady', 'до 45 %')       число в середине шкалы: слова и знаки рядом с ним мельче, длинное число тоже
  *      App.row('Скидка', '10 %')          строка для <dl>, значение - текст или узел: $('bRows').replaceChildren(App.row(…), App.row(…))
  *      App.el('a', { href, onclick }, 'текст')   новый узел
@@ -76,7 +77,6 @@
  *      const count = App.pick('mCount', [1, 40], { value: 7, label: 'Своё число эпох', change: draw });   // кнопки «1» и «40», между ними поле для
  *                                           // своего числа. count.value() - число или null, count.lock(true) - на время отправки
  *        <div class="ask"><span class="label" id="mCountName">Сколько эпох</span><div class="way" id="mCount" role="group" tabindex="-1" aria-labelledby="mCountName"></div></div>
- *      App.chip('bPicked', 'Награда эпохи 501', () => { … });   // выбранное с крестиком, null - спрятать: <p class="chip" id="bPicked" hidden></p>
  *      App.rays('bRays', list)   180 лучей: {h: длина 0..1, c: 'wait' заперто, 'ready' можно забрать, 'got' получено, 'none' порции нет}
  *      App.sun('mSun', list)     деления вокруг солнца: true - светится
  *    Готовый вид (app.css): .work > .field.later или .field.now + .sheet; .dial > svg + .in(.big, .under) + .axis; .ask, .field2, .have, .max;
@@ -100,13 +100,15 @@ var App = (function () {
   const TITLE = 'Рынок вестинга', ROLES = { buyer: 'Покупатель', miner: 'Майнер', history: 'История покупок', sales: 'История продаж' };
   const S = { key: null, epoch: null, slots: null, me: null, checked: false, broken: null, busy: false };
   const roles = {};
-  let role = '';
+  let role = '', settled = false; /* settled - кошелёк прошлого раза уже вспомнили */
   C.language(cfg.lang);
 
   /* ---------- показ ---------- */
   const $ = (id) => document.getElementById(id);
   const text = (id, s) => { if ($(id).textContent !== s) $(id).textContent = s; };
   const show = (id, on) => { $(id).hidden = !on; };
+  /* От таблицы зависит высота верха. Пока неизвестно, есть ли в ней строки, она как в прошлый раз (app.html): иначе страница прыгала бы при каждом открытии */
+  const wide = (id, on) => { if (on || settled && S.slots && (!S.key || S.me)) show(id, on); };
   const put = (phrase, values) => phrase.replace(/\{(\w+)\}/g, (_, k) => values[k]);
   /* между числом и GNK неразрывный пробел: сумма не рвётся между строками */
   const gnk = (v) => C.formatGnk(v) + '\u00a0GNK';
@@ -147,6 +149,9 @@ var App = (function () {
     strip();
     /* сбой в показе роли не должен останавливать сообщения об отправленных деньгах */
     if (roles[role]) try { roles[role].draw(S); } catch (e) { console.error(e); }
+    /* у каждой страницы своя запись: вторая вкладка с другой страницей её не затрёт */
+    const page = { buyer: 'pageBuyer', miner: 'pageMiner' }[role];
+    if (page) try { localStorage.setItem('vest-table-' + page, $(page).querySelector('.wide:not([hidden])')?.id || ''); } catch { /* хранилище закрыто */ }
   }
 
   /* ---------- сообщения ---------- */
@@ -244,10 +249,6 @@ var App = (function () {
     input.onblur = () => { if (!input.value) { input.value = good; change(); } };
     $(id).replaceChildren(keys[0], input, keys[1]); mark();
     return { value: () => Number(now === input ? now.value : now.textContent) || null, lock(on) { input.readOnly = on; keys.forEach((k) => { k.disabled = on; }); } };
-  }
-  function chip(id, s, close) {
-    show(id, !!s);
-    if (s) $(id).replaceChildren(el('span', {}, s), el('button', { type: 'button', class: 'cross', 'aria-label': 'Убрать выбор', onclick: close }));
   }
   /* Рисунки собираются строкой разметки: в неё попадают только числа и свои названия, не ответы сети. */
   const paint = (id, svg) => { if ($(id).was !== svg) $(id).innerHTML = $(id).was = svg; };
@@ -594,7 +595,7 @@ var App = (function () {
   }
   function start() {
     W.listen(use);
-    const back = W.restore().then((key) => { if (key) use(key); });
+    const back = W.restore().then((key) => { settled = true; if (key) use(key); else draw(); });
     const rec = sent.get(), was = ended.get();
     route(); recall();
     if (rec && rec.lost) recollect(rec, back);
@@ -613,6 +614,6 @@ var App = (function () {
   document.addEventListener('visibilitychange', refresh);
   document.addEventListener('DOMContentLoaded', start);
 
-  return { cfg, net, S, $, text, put, show, say, row, el, big, words, gnk, vgnk, plus, up, fee, short, pct, day, list, parts, button, table, percent, pick, chip, rays, sun, act, call, stop: C.oops, connect, load, draw, schedule,
+  return { cfg, net, S, $, text, put, show, wide, say, row, el, big, words, gnk, vgnk, plus, up, fee, short, pct, day, list, parts, button, table, percent, pick, rays, sun, act, call, stop: C.oops, connect, load, draw, schedule,
     role(name, r) { roles[name] = r; } };
 })();

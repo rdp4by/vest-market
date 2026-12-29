@@ -197,6 +197,8 @@ var VestCore = (function () {
   const language = (id) => { LANG = LANGS[id] || LANG; };
   const fixed = (x, d) => x.toFixed(d).replace('.', LANG.dot);
   const date = (t, o) => new Date(t).toLocaleDateString(LANG.dates, { timeZone: 'UTC', ...o });
+  /* День по часам читателя. Год пишем, только когда без него не понять */
+  const dayAt = (t) => date(t, { timeZone: undefined, day: 'numeric', month: 'long', ...(Date.now() - t > 300 * 864e5 && { year: 'numeric' }) });
   /* «7–11 января», «30 декабря – 5 января», один и тот же день - один раз. Готовое formatRange через Новый год дописывает год, а по-китайски пишет 1/7.
    * По-китайски после «至» - невидимое место переноса: пробелов там нет, и на узком экране строка не делилась */
   function days(from, to) {
@@ -631,10 +633,13 @@ var VestCore = (function () {
       }
     }
 
-    return { skip: () => { first++; }, api, smart, raw, verify, sound, reached, epochInfo, slots, positions, quote, balance, account, reward, participant, claimRecipients, schedule, trades, deals, payouts, purchase, estimate, send, resume };
+    /* Намерения купить собирает сайт VestSwap, узлы о них не знают. Один вопрос без повторов: страница обойдётся и без ответа. */
+    const intents = () => once(cfg.intents.url, '', null, MS.wait);
+
+    return { skip: () => { first++; }, intents, api, smart, raw, verify, sound, reached, epochInfo, slots, positions, quote, balance, account, reward, participant, claimRecipients, schedule, trades, deals, payouts, purchase, estimate, send, resume };
   }
 
   return { UNIT, DENOM, oops, concat, toBase64, fromBase64, canonical, execute, recipients, bech32, addressBytes, isAddress, sha256, u64, shellQuote, encodeMsg, aminoMsg, txBody, authInfo, txRaw,
-    signDoc, parseGnk, formatGnk, language, fixed, date, days, plural, memo, pause, explain, declared, client };
+    signDoc, parseGnk, formatGnk, language, fixed, date, dayAt, days, plural, memo, pause, explain, declared, client };
 })();
 if (typeof module !== 'undefined') module.exports = VestCore;

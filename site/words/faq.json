@@ -105,13 +105,7 @@
   "Забрать их можно через сайт автора,": ["You can collect it through the author’s site,", "您可以通过作者的网站"],
   ", или командой. ADDRESS — ваш адрес, KEY — имя ключа, SLOT — slot_id из ответа на первую команду. Майнеру: {\"slots\":{\"limit\":100}} вместо {\"positions\":…} и withdraw_unsold вместо claim, а SLOT — id рядом с вашим адресом, не номер эпохи. Вашего адреса в ответе нет — {\"slots\":{\"limit\":100, \"start_after\":100}}.": [", or with a command. ADDRESS is your address, KEY is the name of your key, SLOT is the slot_id from the answer to the first command. For a miner: {\"slots\":{\"limit\":100}} instead of {\"positions\":…} and withdraw_unsold instead of claim, and SLOT is the id next to your address, not the epoch number. If your address is not in the answer: {\"slots\":{\"limit\":100, \"start_after\":100}}.", " 或用命令来领取。ADDRESS 是您的地址，KEY 是密钥名称，SLOT 是第一条命令返回的 slot_id。矿工请用 {\"slots\":{\"limit\":100}} 代替 {\"positions\":…}，用 withdraw_unsold 代替 claim，SLOT 则是您的地址前面的 id，不是周期编号。返回的内容里没有您的地址时，请用 {\"slots\":{\"limit\":100, \"start_after\":100}}。"],
 
-  "Чем этот сайт отличается от сайта автора?": ["How does this site differ from the author’s?", "本站与作者的网站\u200b有什么不同？"],
-  "Рынок тот же: новые награды и ваши покупки видны на обоих.": ["The market is the same: new rewards and your purchases show up on both.", "市场是同一个：新奖励和您的买入记录在两边都能看到。"],
   "Этот сайт работает с двумя рынками. Повторите команды с адресом прежнего: {a}": ["This site works with two markets. Repeat the commands with the address of the earlier one: {a}", "本站支持两个市场。请把命令中的市场地址换成旧市场的地址，再运行一次：{a}"],
-  "Сайт автора берёт 0,4 % с покупки (декабрь 2026), этот — ничего. Этот сайт — набор файлов в IPFS, сервера у него нет. Предложений прежнего рынка автора здесь нет.": ["The author’s site takes 0.4% of each purchase (December 2026), this one takes nothing. This site is just a set of files on IPFS, with no server behind it. Offers on the author’s earlier market are not shown here.", "作者的网站每笔买入收取 0.4%（2026 年 12 月），本站不收费。本站只是 IPFS 上的一组文件，没有服务器。这里不显示作者旧市场上的在售奖励。"],
-  "Годовые на сайте автора выше, хотя награды те же: там сложный процент, а комиссии сети не вычтены. Здесь вычтены все.": ["The author’s site shows a higher APR for the same rewards: it compounds the interest and leaves out network fees. Here all fees are deducted.", "同样的奖励，作者网站显示的年化收益更高：它按复利计算，且未扣除网络手续费。本站已扣除全部手续费。"],
-  "этот сайт": ["this site", "本站"],
-  "сайт автора": ["the author’s site", "作者的网站"],
   "Проданное не вернуть.": ["What is sold cannot be taken back.", "已售出的部分无法收回。"],
   "(V)GNK — это GNK, которые ещё заперты, а не отдельная монета: в кошельке их не видно.": ["(V)GNK means GNK that is still locked, not a separate coin: it does not show in your wallet.", "(V)GNK 指仍在锁仓的 GNK，不是另一种代币，钱包里不会显示。"]
 }

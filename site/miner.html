@@ -10,17 +10,36 @@
 #mTable :is(th,td):first-child{min-width:7.5em}#mWide .cmd{margin-bottom:28px}
 #mAll{width:auto;margin:12px auto 0}
 /* место под сообщением занято и без него: иначе экран прыгает, пока идёт подпись */
-@media (min-width:821px){#mSay{min-height:52px}#mSay:empty{display:block}}
+@media (min-width:821px){#mSay:empty{display:block}}
 @media (min-width:821px) and (max-width:1100px){
   #mTable :is(th,td):not(:last-child){padding-right:14px}#mTable :is(th,td):first-child{min-width:5.5em}
   #mTable .do{width:auto;white-space:normal}#mTable .small{margin:3px 0 3px 6px;padding:0 14px}
 }
-/* невысокое окно: кнопка формы и сообщение под ней видны без прокрутки */
-@media (min-width:821px) and (max-height:760px){
-  #pageMiner .sheet{padding-top:80px;padding-bottom:24px}
-  #mAsk .field2 input{font-size:48px}#mAsk .slide{height:36px}#mAsk .ask+.ask{margin-top:8px}
-  #mAsk:not([hidden])+#mRows{margin-top:10px}#mAsk:not([hidden])+#mRows div{min-height:36px}#mAsk:not([hidden])~#mGo{margin-top:12px;min-height:56px}
+/* компьютер: скидка и число эпох рядом, ползунок в одной строке с числом, под ними строки в две колонки */
+@media (min-width:821px){
+  #mForm:has(#mAsk:not([hidden])){align-self:var(--fit);display:flex;flex-direction:column}
+  #mAsk:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--gap)}
+  #mAsk .ask{display:grid;align-content:start;grid:auto/auto minmax(0,1fr);grid:subgrid/auto minmax(0,1fr);grid-row:span 3;column-gap:clamp(14px,1.4vw,28px);margin:0}#mAsk :is(label,.label,#mApr,.way){grid-column:1/-1}
+  #mAsk .field2{width:calc(var(--num)*1.9 + 40px)}#mAsk :is(.slide,.way){align-self:center;margin:0}
+  #mCount :is(button,input){min-height:max(44px,var(--num) - 6px);font:800 calc(var(--num)*.5)/1 var(--display)}
+  #mApr{display:flex;align-items:center;min-height:var(--step);font-size:16px;white-space:nowrap}
+  /* место на три строки: одна начинается там же, где условия у покупателя */
+  #mRows div{padding:0}#mAsk:not([hidden])+#mRows{grid-auto-flow:dense;align-content:start;min-height:calc(var(--step)*3);margin-block:auto}#mAsk:not([hidden])+#mRows:has(~.note:not([hidden])){min-height:0}
+  /* под кнопкой место на четыре строки, «Назад» - в первой справа; таблицу сообщение не сдвигает: ложится на пустое место справа от её заголовка */
+  #mSay{margin:8px 0 -66px;min-height:92px}#mOther:not([hidden])~#mSay{margin-bottom:-84px}#mAsk[hidden]~#mSay{margin-bottom:-77px;min-height:69px}#mSay:has(+.cmd){margin-bottom:0!important}
+  .more{margin-top:2px}.more .alt{min-height:44px}
+  #mAsk:not([hidden])~.more{justify-content:flex-end;height:0;margin:0}#mAsk:not([hidden])~#mSay{margin-right:5em}#mAsk:not([hidden])~.more:has(#mTwo[hidden])+#mSay{margin-right:0}
 }
+/* строки про эпохи длинные, им вся ширина; от трёх строк первая и последняя, короткие, стоят рядом */
+@media (min-width:821px) and (max-width:1919px){#mAsk:not([hidden])+#mRows>*{grid-column:1/-1}#mAsk:not([hidden])+#mRows:has(>:nth-child(3))>:is(:first-child,:last-child){grid-column:auto}}
+/* названия столбцов таблицы здесь в две строки: под сообщение места на три */
+@media (min-width:821px) and (max-width:1279px){#mAsk:not([hidden])~#mSay{margin-bottom:-43px;min-height:69px}#mAsk:not([hidden])~#mOther:not([hidden])~#mSay{margin-bottom:-61px}}
+/* а здесь и слова о подписи не помещаются в три строки */
+@media (min-width:821px) and (max-width:1092px){#mAsk:not([hidden])~#mSay{min-height:92px}}
+@media (min-width:821px) and (max-width:939px){#mAsk:not([hidden])~#mSay{min-height:115px}}
+@media (min-width:1280px){#mAsk~#mOther:not([hidden])~#mSay{margin-bottom:-70px}}
+/* рядом с числом ползунок был бы слишком короткий: он под ним */
+@media (min-width:821px) and (max-width:1023px){#mAsk .ask{grid-template-columns:minmax(0,1fr);grid-row:span 4}#mAsk .field2{width:auto}#mAsk .slide{height:36px}}
 </style>
 <div class="work">
   <section class="field now" aria-label="Майнер">
@@ -56,3 +75,8 @@
   <div id="mTable"></div>
   <button class="alt" type="button" id="mAll" hidden></button>
 </section>
+<!--IF:intents--><section class="wide" id="mWants">
+  <h2>Намерения купить <a id="mWantsFrom" target="_blank" rel="noopener">VestSwap</a></h2>
+  <div id="mWantsList"></div>
+  <button class="alt" type="button" id="mWantsAll" hidden></button>
+</section><!--END-->

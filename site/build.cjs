@@ -67,6 +67,7 @@ function settings(file) {
   for (const u of [cfg.rpc, ...cfg.rest]) need(url.test(u), 'адрес узла неверный: ' + u);
   need(cfg.contractSource && cfg.audit?.ru && cfg.audit.en && cfg.siteSource?.ru && cfg.siteSource.en, 'contractSource - код контракта, audit - отчёт: {ru, en}, siteSource - как поднять такой же сайт: {ru, en}');
   for (const u of [cfg.siteUrl, cfg.contractSource, ...Object.values(cfg.audit), ...Object.values(cfg.siteSource), ...Object.values(cfg.explorer || {})]) need(!u || url.test(u), 'адрес страницы неверный: ' + u);
+  if (cfg.intents) for (const k of ['url', 'site']) need(url.test(cfg.intents[k]), `intents.${k} - откуда брать намерения купить и чей это сайт`);
   for (const k of ['wasmPrice', 'plainPrice', 'factor', 'extra', 'max', 'base']) need(cfg.gas[k] > 0, 'gas.' + k);
   need(cfg.gas.large?.length === 2 && cfg.gas.large.every((x) => x > 0), 'gas.large - два числа: множитель и прибавка');
   for (const [k, use] of Object.entries(cfg.gas.use)) need([0, 1].every((i) => use[i] >= 0 && cfg.gas.limit[k]?.[i] >= use[i]), `gas.limit.${k} меньше обычного расхода`);
@@ -97,16 +98,9 @@ function themeFor(lang, up) {
 }
 const preload = (lang, up) => ['sofia-sans-latin', 'sofia-sans-extra-condensed-latin', ...(lang === 'ru' ? ['sofia-sans-cyrillic', 'sofia-sans-extra-condensed-cyrillic'] : lang === 'zh' ? ['noto-sc-500', 'noto-sc-900'] : [])]
   .map((f) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="${font(f, up)}">\n`).join('');
-/* Масштаб на очень широком экране: раскладка не шире 2240 css, дальше страница увеличивается целиком (не больше чем втрое).
- * До 2240 увеличения нет.
- * Высоты в единицах стилей остаётся не меньше 700, иначе первый экран не помещается на широких невысоких окнах.
- * Доли экрана в стилях браузер считает от настоящего экрана и потом ещё увеличивает, поэтому при сборке они делятся на --z.
- * Где zoom не поддерживается, --z не ставится и страница остаётся как есть. При печати увеличения нет (theme.css). */
-const ZOOM_JS = `(function(){var r=document.documentElement;if(!window.CSS||!CSS.supports||!CSS.supports('zoom','1.5'))return;
-function fit(){var z=Math.max(1,Math.min(3,innerHeight/700,innerWidth/2240));z=Math.round(z*1000)/1000;r.style.zoom=z>1?String(z):'';r.style.setProperty('--z',String(z))}
-fit();addEventListener('resize',fit)})();`;
-/* В условиях @media var() не работает: их не трогаем */
-const zoomUnits = (css) => css.split(/(@media[^{]*\{)/).map((part) => part.startsWith('@media') ? part : part.replace(/(-?\d*\.?\d+)(vw|vh|svh|dvh|lvh|svw|dvw|lvw|vmin|vmax)\b/g, 'calc($1$2 / var(--z,1))')).join('');
+/* Браузеры до 2022 года не знают svh, высоты окна без полосы адреса: им вместо неё vh. Замена одна на всю страницу, поэтому при сборке svh пишется через --svh. В условиях @media var() не работает: их не трогаем */
+const SVH_JS = `if(!(window.CSS&&CSS.supports&&CSS.supports('height','1svh')))document.documentElement.style.setProperty('--svh','1vh')`;
+const heights = (css) => css.split(/(@media[^{]*\{)/).map((part) => part.startsWith('@media') ? part : part.replace(/(-?\d*\.?\d+)svh\b/g, 'calc($1*var(--svh,1svh))')).join('');
 /* Тема ставится до показа страницы, чтобы не мигало белым. Выбор запоминается, без выбора тема светлая. */
 const TONE_JS = `(function(){var d=document,r=d.documentElement,k='vest-tone';function set(v){if(v)r.dataset.tone='dark';else delete r.dataset.tone;var b=d.querySelector('.tone');if(b)b.setAttribute('aria-pressed',v)}
 var on=false;try{on=localStorage.getItem(k)==='dark'}catch(e){}set(on);d.addEventListener('DOMContentLoaded',function(){set(on)});
@@ -148,14 +142,15 @@ const outside = (cfg) => ({ audit: cfg.audit[cfg.lang] || cfg.audit.en, source: 
 /* ---------- одна страница на одном языке ---------- */
 function page(to, lang, cfg) {
   const up = '../'.repeat((lang === 'ru' ? 0 : 1) + to.split('/').length - 1);
-  let html = assemble(to).html;
+  /* <!--IF:intents-->…<!--END--> - разметка, которой без этой настройки нет на странице */
+  let html = assemble(to).html.replace(/<!--IF:(\w+)-->([\s\S]*?)<!--END-->/g, (_, name, part) => cfg[name] ? part : '');
   for (const mark of ['<html lang="ru">', '<meta http-equiv="Content-Security-Policy" content="/*CSP*/">', '<meta name="referrer"', '/*THEME*/', '</head>', '<!--LANGS-->']) if (!html.includes(mark)) fail(`${PAGES[to]}: нет ${mark}`);
   html = translate((lang === 'ru' ? html : digits(html)).replace('/*THEME*/', () => themeFor(lang, up)), lang);
   const intro = preload(lang, up) + head(to, lang, up, cfg.siteUrl, html);
   html = html.replace(/<title>[^<]*<\/title>\n?|<meta name="description"[^>]*>\n?/g, '')
     .replace('<html lang="ru">', `<html lang="${LANGS[lang][0]}">`)
-    .replace(/<style>([\s\S]*?)<\/style>/g, (_, css) => `<style>${zoomUnits(css)}</style>`)
-    .replace('</head>', () => `<script>${ZOOM_JS}</script>\n<script>${TONE_JS}</script>\n</head>`)
+    .replace(/<style>([\s\S]*?)<\/style>/g, (_, css) => `<style>${heights(css)}</style>`)
+    .replace('</head>', () => `<script>${SVH_JS}</script>\n<script>${TONE_JS}</script>\n</head>`)
     .replace('<meta name="referrer"', () => intro + '<meta name="referrer"')
     .replace(/<!--art:(\w+)-->/g, (_, name) => art[name] ? art[name]() : fail(`${PAGES[to]}: нет рисунка ${name}`))
     .replace(/<!--CALC:(\w+)-->/g, (_, name) => CALC[name] ? CALC[name](require('./market.js'), cfg) : fail(`${PAGES[to]}: faq-calc.cjs не знает ${name}`))
@@ -166,8 +161,9 @@ function page(to, lang, cfg) {
   if (left) fail(`${PAGES[to]}: метка или скрипт не разобраны: ${left[0]}`);
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
   for (const js of scripts) try { new vm.Script(js); } catch (e) { fail(`${PAGES[to]}: код не разбирается (${e.message}): ${String(e.stack).split('\n')[1].trim().slice(0, 200)}`); }
-  /* Исполняется только код, который был при сборке; запросы - только к узлам из настроек */
-  const csp = `default-src 'none'; script-src ${scripts.map((js) => `'sha256-${sha(js, 'base64')}'`).join(' ')}; style-src 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ${[...new Set(cfg.rest.map((u) => new URL(u).origin))].join(' ')}; img-src 'self' data:; base-uri 'none'; form-action 'none'`;
+  /* Исполняется только код, который был при сборке; запросы - только к узлам из настроек, а из приложения ещё за намерениями купить */
+  const asks = [...cfg.rest, ...cfg.intents && to.startsWith('app/') ? [cfg.intents.url] : []];
+  const csp = `default-src 'none'; script-src ${scripts.map((js) => `'sha256-${sha(js, 'base64')}'`).join(' ')}; style-src 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ${[...new Set(asks.map((u) => new URL(u).origin))].join(' ')}; img-src 'self' data:; base-uri 'none'; form-action 'none'`;
   return html.replace('/*CSP*/', () => csp);
 }
 

@@ -4,10 +4,11 @@
 (function () {
   'use strict';
   if (!App.S) return; /* страницу открыли внутри чужой */
-  const { $, S, cfg, net, el, put, row, text, show, gnk, vgnk, call, stop } = App, M = VestMarket, C = VestCore;
+  const { $, S, cfg, net, el, put, row, text, show, wide, gnk, vgnk, call, stop } = App, M = VestMarket, C = VestCore;
   const FULL = cfg.vesting, AHEAD = 40; /* сеть назначает получателя не дальше 40 эпох */
   const OPEN = 10, TAKE = 30;           /* сколько наград в одной транзакции */
   const MUCH = 20;                      /* скидка, %, с которой переспрашиваем */
+  const PHONE = matchMedia('(max-width:820px)');
   const SHOWN = 12, OLD = 5;            /* строк в таблице сразу; с этого места по порядку идёт прошлое */
 
   let open = false;        /* форма поверх сводки: «Выставить ещё» */
@@ -29,7 +30,7 @@
   /* what: направить «награды эпох 503–509». of: открыть продажу «наград эпох 503–509» */
   const ONE = { what: 'награду эпохи {list}', of: 'награды эпохи {list}' }, MANY = { what: 'награды эпох {list}', of: 'наград эпох {list}' };
   const rewards = (form, epochs) => put((epochs.length > 1 ? MANY : ONE)[form], { list: span(epochs) });
-  const share = (x) => C.fixed(x, 1).replace(/\D0$/, '') + App.pct(0).slice(1); /* 12,5 %, но 10 % */
+  const share = (x, digits = 1) => C.fixed(x, digits).replace(/\D?0+$/, '') + App.pct(0).slice(1); /* 12,5 %, но 10 % */
   const about = (v) => '≈\u00a0' + (v < 100n * C.UNIT ? gnk(v) : C.formatGnk(v, 0) + '\u00a0GNK');
   const addresses = (list) => App.list([...new Set(list)].map((a) => a.slice(0, 9) + '…' + a.slice(-4)));
   /* Через сколько эпох придёт награда эпохи e */
@@ -122,7 +123,7 @@
         ]);
       },
       done: () => put('Готово. Первая награда придёт {day}. Тогда проверьте скидку и откройте продажу', { day: App.day(until(plan.entries[0].epoch)) }),
-      after: () => { open = false; allowed = {}; },
+      after: () => { open = false; allowed = {}; chosen = ''; },
     });
   }
 
@@ -148,7 +149,7 @@
         return list.flatMap((s) => [...s.late ? [call({ set_rate: { slot_id: s.no, rate_ppm: s.rate } }, s)] : [], call({ activate: { slot_id: s.no } }, s)]);
       },
       what: () => {
-        const late = [...new Set(list.filter((s) => s.late).map((s) => discount(s.rate, s.n)).sort((a, b) => a - b).map(share))];
+        const late = [...new Set(list.filter((s) => s.late).map((s) => discount(s.rate, s.n)).sort((a, b) => a - b).map((x) => share(x)))];
         return App.parts([put(early ? 'открыть продажу {rewards} раньше времени: пока в ящике {have}. Саму награду на рынке потом уже не продать' : 'открыть продажу {rewards}: {have} за {price}',
           { rewards: rewards('of', epochsOf(list)), have: vgnk(sum(list, unsold)), price: gnk(sum(list, (s) => priceOf(s))) }),
         late.length && put(late.length > 1 ? 'скидка от {a} до {b}, потому что часть порций уже пришла' : 'скидка {a}, потому что часть порций уже пришла', { a: late[0], b: late[late.length - 1] })]);
@@ -328,7 +329,34 @@
   function endEdit() {
     const cell = edit.form.parentNode;
     edit = null; App.draw();
-    if (cell && cell.firstChild) cell.firstChild.focus();
+    /* на кнопку, которой поле открыли: соседняя «Забрать» сразу просит подпись */
+    const from = cell && ([...cell.children].find((b) => b.textContent === 'Скидка') || cell.firstChild); if (from) from.focus();
+  }
+
+  /* ---------- намерения купить ---------- */
+  /* Заявки покупателей с сайта VestSwap: сколько GNK готовы отдать и с какой скидки. Спрашиваем раз в две минуты, пока открыта эта страница. */
+  let wants = null, wantsAt = 0, every = false, chosen = ''; /* null - ответа ещё не было */
+  const WANTS = [
+    { name: 'Покупатель', cell: (x) => App.short(x.address) },
+    { name: 'Готов отдать GNK', cell: (x) => C.formatGnk(x.amount), num: true },
+    { name: 'Скидка', cell: (x) => put('от {x}', { x: share(x.discount, 2) }) },
+    { name: 'Обновлено', cell: (x) => C.dayAt(x.at) },
+    { name: '', cell: (x) => ({ text: 'Выбрать', on: () => choose(x) }) },
+  ];
+  function askWants() {
+    if (Date.now() - wantsAt < 120000) return;
+    wantsAt = Date.now();
+    net.intents().then(M.intents).then((list) => { wants = list; }, () => { wants ||= []; }).then(App.draw);
+  }
+  /* Скидка этого покупателя встаёт в форму. Если на экране сводка, форма открывается поверх неё. */
+  function choose(x) { chosen = x.address; sure = null; rate.set(x.discount); turn(true); }
+  function drawWants() {
+    if (!cfg.intents) return;
+    askWants();
+    const size = PHONE.matches ? 5 : 10, rows = (wants || []).map((x) => ({ ...x, key: x.address, on: x.address === chosen && x.discount === rate.value() }));
+    if (wants) show('mWants', rows.length > 0); /* намерений нет или сервер не ответил - нет и таблицы */
+    App.table('mWantsList', WANTS, rows.filter((x, i) => every || i < size || x.on), 'Загружаю…');
+    show('mWantsAll', rows.length > size); text('mWantsAll', every ? 'Свернуть' : put('Показать все {n}', { n: rows.length }));
   }
 
   /* ---------- экран ---------- */
@@ -338,10 +366,10 @@
     ['mGo', 'mTwo', 'mThree', 'mFour'].forEach((id, i) => { const j = jobs[i]; show(id, !!j); if (j) App.button(id, j.text, j.ok !== false); });
   }
   function turn(on) {
-    open = on; allowed = {}; App.say('mSay', ''); App.draw();
+    open = on; if (!on) { allowed = {}; chosen = ''; } App.say('mSay', ''); App.draw();
     /* не в поле: на телефоне выскочила бы клавиатура */
     $(on ? 'mCount' : 'mGo').focus({ preventScroll: true });
-    if ($('mForm').getBoundingClientRect().top < 0) $('mForm').scrollIntoView();
+    if ($('mForm').getBoundingClientRect().top < 0) if (PHONE.matches) $('mForm').scrollIntoView(); else scrollTo(0, 0);
   }
 
   /* Почему выставить нельзя */
@@ -428,8 +456,8 @@
   function drawTable(list) {
     const now = list.filter((r) => r.rank < OLD), few = (now.length ? now : list).slice(0, SHOWN);
     if (edit) { edit.input.readOnly = S.busy; edit.go.disabled = S.busy || !S.checked; }
-    show('mWide', list.length > 0); show('mAll', list.length > few.length);
-    App.table('mTable', COLUMNS, whole ? list : few);
+    wide('mWide', list.length > 0); show('mAll', list.length > few.length);
+    App.table('mTable', COLUMNS, whole ? list : few, 'Загружаю…');
     text('mAll', whole ? 'Свернуть' : put('Показать все {n}', { n: list.reduce((n, r) => n + r.slots.length, 0) }));
   }
 
@@ -446,7 +474,7 @@
     const why = form ? trouble() : '';
     show('mAsk', form); text('mWhy', why); show('mWhy', !!why);
     if (form) drawForm(live); else drawHave(list, lit, all);
-    drawTable(list);
+    drawTable(list); drawWants();
   }
 
   /* К новым числам старая команда для терминала и старое сообщение не подходят. */
@@ -456,8 +484,14 @@
   ['mTwo', 'mThree', 'mFour'].forEach((id, i) => { $(id).onclick = () => jobs[i + 1].on(); });
   $('mAll').onclick = () => { whole = !whole; App.draw(); if (!whole) $('mWide').scrollIntoView(); };
 
+  if (cfg.intents) {
+    $('mWantsFrom').href = cfg.intents.site;
+    $('mWantsAll').onclick = () => { every = !every; App.draw(); if (!every) $('mWants').scrollIntoView(); };
+  }
+
   App.role('miner', { draw, reset() {
-    open = whole = false; allowed = {}; edit = sure = null; dues.clear();
+    open = !!chosen; whole = false; // «Выбрать» нажали до подключения кошелька: форма с этой скидкой остаётся на экране
+    allowed = {}; edit = sure = null; dues.clear();
     /* Сообщение и команда были про прежний счёт. А об отправленной транзакции говорим, пока её исход неизвестен. */
     if (!S.busy) ['mSay', 'mListSay'].forEach((id) => App.say(id, ''));
   } });

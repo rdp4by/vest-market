@@ -132,5 +132,9 @@
   "Показать все {n}": ["Show all {n}", "显示全部 {n} 笔"],
   "Рынок подключён до {day}": ["Market connected until {day}", "市场已接入至 {day}"],
   "Рынок не подключён": ["Market not connected", "尚未接入市场"],
-  "скидка от {a} до {b}, потому что часть порций уже пришла": ["the discount is from {a} to {b} because some portions have already arrived", "折扣为 {a} 至 {b}，因为其中几期已经到账"]
+  "скидка от {a} до {b}, потому что часть порций уже пришла": ["the discount is from {a} to {b} because some portions have already arrived", "折扣为 {a} 至 {b}，因为其中几期已经到账"],
+  "Намерения купить": ["Buy intentions", "购买意向"],
+  "Готов отдать GNK": ["Ready to pay GNK", "愿付 GNK"],
+  "от {x}": ["from {x}", "{x} 起"],
+  "Обновлено": ["Updated", "更新"]
 }

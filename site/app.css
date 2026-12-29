@@ -24,23 +24,16 @@ header .brand{margin-right:auto}
 #choose:has(.role.later:hover) .rays{transform:translateX(14px)}
 
 @media (min-width:821px) and (max-height:640px){#choose h1{top:76px}#choose .emblem{top:48%;width:36svh}}
-/* ---------- рабочий экран: слева поле роли, справа действия, ниже таблицы ---------- */
-.work{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-height:100svh}
-/* под первым экраном есть таблица: в окне от 900 px высотой её заголовок виден сразу */
-.work:has(~.wide:not([hidden])){min-height:calc(100svh - 112px)}
-/* Окно выше своей ширины: поле не тянем до низа, под ним сразу таблица */
-@media (max-aspect-ratio:1){.work:has(~.wide:not([hidden])){min-height:min(calc(100svh - 112px),84vw)}}
-.field{display:flex;flex-direction:column;justify-content:center;gap:clamp(20px,5vh,56px);padding:88px clamp(20px,3vw,78px) 40px}
-/* плакат: на широком окне растут заголовок, шкала и число в ней */
-.field h1{font-size:clamp(44px,3.2vw + 14px,84px);text-align:center}
-.dial{position:relative;width:100%;max-width:min(82svh,max(560px,min(38vw,70svh)));margin:0 auto}
+/* ---------- рабочий экран: поле роли, действия, таблицы - одно под другим; на компьютере поле и действия рядом, размеры ниже ---------- */
+.work{display:grid;grid-template-columns:minmax(0,1fr)}
+.field{display:flex;flex-direction:column;gap:14px;padding:72px 20px 20px}
+.field h1{font-size:40px;text-align:center}
+.dial{position:relative;width:100%;max-width:340px;margin:0 auto}
 .dial>svg{width:100%;height:auto}
 .in{position:absolute;left:0;right:0;bottom:calc(40px + 2.5%);text-align:center}
-/* в низком окне и на телефоне боком дуга меньше, поэтому и число не больше доли высоты */
-.big{font:800 min(clamp(60px,4.8vw + 14px,120px),15svh)/.82 var(--display);white-space:nowrap}
-.big.long{font-size:min(clamp(44px,3.4vw + 10px,84px),10.5svh)}.big.huge{font-size:min(clamp(34px,2.4vw + 9px,60px),7.6svh)}
+.big{font:800 58px/.82 var(--display);white-space:nowrap}.big.long{font-size:46px}.big.huge{font-size:35px}
 .big small{font-size:.46em}
-.under{margin-top:8px;font-size:17px}@media (max-height:480px){.under{font-size:16px}}
+.under{margin-top:4px;font-size:15px}
 .axis{display:flex;justify-content:space-between;gap:16px;border-top:2px solid;padding-top:8px;height:40px;font-size:16px;white-space:nowrap}
 /* лучи покупателя: ещё заперто, можно забрать, уже получено, порции нет */
 .later .dial line{stroke:var(--ray);stroke-width:2.1}
@@ -51,33 +44,32 @@ header .brand{margin-right:auto}
 .now .in{color:var(--now)}
 .sun{fill:var(--later)}
 .now .dial line{stroke:var(--later);stroke-width:8}.now .dial .off{opacity:.22}
-.sheet{display:grid;grid-template-columns:minmax(0,1fr);align-content:center;justify-items:center;padding:96px clamp(20px,4vw,104px) 48px}
-.sheet>*{width:100%;max-width:max(440px,24vw)}
+.sheet{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;padding:28px 20px 40px}
+.sheet>*{width:100%;max-width:440px}
 
 /* ---------- поля ---------- */
 .ask+.ask{margin-top:18px}
 label,.label{display:block;font-weight:600;margin-bottom:6px}
 .field2{display:flex;align-items:baseline;gap:10px;border-bottom:3px solid var(--ink);padding-bottom:6px}
 .field2:focus-within{border-color:var(--now)}
-.field2 input{flex:1;min-width:0;border:0;outline:0;background:none;padding:0;font:800 clamp(46px,.8vw + 38px,56px)/1 var(--display);font-variant-numeric:tabular-nums}
+.field2 input{flex:1;min-width:0;border:0;outline:0;background:none;padding:0;font:800 46px/1 var(--display);font-variant-numeric:tabular-nums}
 .field2 input::placeholder{color:var(--ghost);opacity:1}
 .field2 span{font:800 26px/1 var(--display)}
 .have{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--mute);font-size:16px;min-height:44px}
 .max{border:0;background:none;color:var(--ink);font-weight:700;min-width:44px;min-height:44px;padding:0 0 0 12px;text-align:right;text-decoration:underline;text-underline-offset:5px}
-/* ползунок: слева от ручки оранжевое; --r - доля пути, её ставит App.percent */
-.slide{-webkit-appearance:none;appearance:none;display:block;width:100%;height:44px;margin:6px 0 0;background:none;cursor:pointer;--at:calc(14px + (100% - 28px)*var(--r,0))}
+/* ползунок: слева от ручки оранжевое; --r - доля пути, её ставит страница, --knob - ручка */
+.slide{-webkit-appearance:none;appearance:none;display:block;width:100%;height:44px;margin:6px 0 0;background:none;cursor:pointer;--knob:28px;--at:calc(var(--knob)/2 + (100% - var(--knob))*var(--r,0))}
 .slide::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--now) var(--at),var(--line) var(--at))}
-.slide::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-11px;border:0;border-radius:50%;background:var(--ink)}
+.slide::-webkit-slider-thumb{-webkit-appearance:none;width:var(--knob);height:var(--knob);margin-top:calc(3px - var(--knob)/2);border:0;border-radius:50%;background:var(--ink)}
 .slide::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}.slide::-moz-range-progress{height:6px;border-radius:3px;background:var(--now)}
-.slide::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:var(--ink)}
-/* готовые числа по краям, между ними поле для своего */
+.slide::-moz-range-thumb{width:var(--knob);height:var(--knob);border:0;border-radius:50%;background:var(--ink)}
+/* два положения рядом; или готовые числа по краям, а между ними поле для своего */
 .way{display:flex;gap:4px;padding:4px;border-radius:99px;background:var(--soft);outline-offset:4px}
 .way :is(button,input){min-width:0;min-height:44px;border:0;border-radius:99px;background:none;color:var(--mute);text-align:center;font-variant-numeric:tabular-nums}
 .way button{flex:1}.way input{width:72px;border:2px solid var(--ghost);border-radius:12px}
 .way :is(.on,[aria-pressed=true]){background:var(--tab);color:var(--ink);font-weight:700;box-shadow:0 1px 4px rgba(46,16,51,.16)}
 .way .on{border-color:var(--ink)}.way input:focus{outline:0;border-color:var(--now)}.way button:focus-visible{outline-offset:1px}
-/* выбранное предложение: крестик убирает выбор */
-.chip{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;margin-bottom:22px;padding:4px 2px 4px 20px;border-radius:24px;background:var(--soft);font-weight:600;line-height:1.25}
+/* крестик */
 .cross{flex:none;position:relative;width:44px;height:44px;border:0;border-radius:50%;background:none}
 .cross::before,.cross::after{content:"";position:absolute;left:14px;top:21px;width:16px;height:2px;background:currentColor;transform:rotate(45deg)}.cross::after{transform:rotate(-45deg)}
 
@@ -106,12 +98,14 @@ button:disabled{cursor:default}
 .cmd .pill{width:100%;margin-top:12px}
 
 /* ---------- таблицы ---------- */
-.wide{padding:44px clamp(16px,3vw,78px) 28px}
+.wide{padding:clamp(20px,3svh,36px) clamp(16px,3vw,78px) 28px}
 .wide:last-child{padding-bottom:72px}
 .wide h2{margin-bottom:14px;font-size:var(--h3);word-spacing:.06em}
+/* чьи это данные: ссылка в строке заголовка */
+.wide h2 a{display:inline-flex;align-items:center;min-height:44px;margin:-14px 0 -14px 10px;font:600 16px/1 var(--text);letter-spacing:0;text-transform:none;text-underline-offset:5px;text-decoration-thickness:1px}
 .list{width:100%;border-collapse:collapse}
-.list th{padding:0 32px 10px 0;color:var(--mute);font-size:16px;font-weight:600;text-align:left;vertical-align:bottom}
-.list td{height:64px;padding:8px 32px 8px 0;border-top:1px solid var(--line);font-size:18px;font-weight:600}
+.list th{padding:0 clamp(14px,2vw - 6px,32px) 8px 0;color:var(--mute);font-size:16px;font-weight:600;text-align:left;vertical-align:bottom}
+.list td{height:54px;padding:3px clamp(14px,2vw - 6px,32px) 3px 0;border-top:1px solid var(--line);font-size:18px;font-weight:600}
 .list tr:last-child td{border-bottom:1px solid var(--line)}
 .list :is(th,td):last-child{padding-right:0}
 .list .num{font:800 var(--cell)/1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -126,7 +120,7 @@ button:disabled{cursor:default}
 .edit input{width:3em;border:0;border-bottom:2px solid var(--ink);border-radius:0;outline:0;background:none;padding:2px 0;font:800 var(--cell)/1 var(--display);text-align:right}
 .edit input:focus{border-color:var(--now)}
 /* узкое окно компьютера: семь столбцов и поле со скидкой должны поместиться */
-@media (max-width:1100px){.list th,.list td{padding-right:14px}.small{margin-left:6px;padding:0 13px}}
+@media (max-width:1100px){.small{margin-left:6px;padding:0 13px}}
 
 footer{display:flex;justify-content:space-between;gap:16px;padding:14px clamp(16px,3vw,78px)}.choosing footer,body:not(.history,.sales) #hBack{display:none}
 #hBack{min-width:44px;justify-content:flex-end;font-weight:700}
@@ -154,6 +148,54 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-underline-o
 #strip.bad{background:#a8201a;color:#fff;--focus:#fff}
 #strip .cross{margin:-6px -12px -6px 0}
 
+/* ---------- компьютер: верх - около половины окна, под ним сразу строки таблицы ---------- */
+/* Форма в две колонки, края у неё те же, что у шапки и таблиц. Размеры - от высоты окна: --top высота верха, --cell высота заголовка с дугой,
+ * --head отступ до заголовка и до надписей над полями, --form ширина формы, --dial ширина дуги, --num набранное число, --step строка формы,
+ * --gap между колонками. Кнопка кончается у оси дуги. */
+@media (min-width:821px){
+  .work{
+    --head:clamp(68px,5.4svh + 35px,96px);--form:max(56vw,min(62vw,736px));--num:clamp(40px,6.4svh,72px);--step:clamp(32px,5.3svh - 3px,56px);--gap:clamp(28px,6vw - 48px,72px);
+    /* таблицы нет: верх во всё окно, заголовок с дугой и форма посередине */
+    --dial:min(max(66svh,320px),38vw,94vw - var(--form));--cell:calc(var(--dial)*.5 + 5svh + 124px);--at:center;--fit:center;
+    grid-template-columns:minmax(0,1fr) var(--form);min-height:100svh}
+  /* таблица есть: верх ниже, чтобы её строки были видны без прокрутки */
+  .work:has(~.wide:not([hidden])){--top:max(var(--low,360px),min(46.7svh + 80px,44vw));--dial:min(max(360px,62.4svh + 16px),38vw,94vw - var(--form));--cell:calc(var(--top) - var(--head) - 10px);--at:start;--fit:stretch;min-height:var(--top)}
+  /* заголовок сверху, дуга снизу; вырастет форма - они останутся на месте */
+  .field{display:grid;grid-template:var(--cell)/min(100%,var(--dial));place-content:var(--at) center;padding:var(--head) clamp(16px,3vw,78px) 10px}
+  .field>*{grid-area:1/1}.dial{align-self:end;max-width:none}
+  .field h1{font-size:min(clamp(44px,9.3svh - 22px,84px),var(--dial)*.22)}
+  .big{font-size:calc(var(--dial)*.16)}.big.long{font-size:calc(var(--dial)*.125)}.big.huge{font-size:calc(var(--dial)*.096)}
+  .under{margin-top:8px;font-size:17px}
+  /* ссылка на историю - в одной строке с датами под осью */
+  .axis{align-items:center;padding-top:0}.now .axis{justify-content:start}
+  .field .toHistory{position:relative;place-self:end center;margin:0 0 -3px;font-size:16px}
+  .sheet{position:relative;align-content:var(--fit);align-items:center;padding:var(--head) clamp(16px,3vw,78px) 16px}.sheet>*{max-width:none}
+  .sheet :is(label,.label){margin-bottom:calc(var(--step)*.12);line-height:1.3}
+  .field2 input{height:max(44px,1em);font-size:var(--num)}
+  .have{min-height:var(--step)}.max{margin-block:calc((var(--step) - 44px)/2)}
+  .sheet dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--gap);font-size:clamp(16px,.42vw + 10px,18px);line-height:1.15}
+  .sheet dl div{gap:6px;min-height:var(--step);border-bottom:0;box-shadow:0 1px var(--line)}
+  .sheet .go{min-height:clamp(48px,7svh,58px);margin-top:calc(var(--step)*.4)}
+  .sheet :is(.say,.note){font-size:17px;line-height:23px}
+  .wide h2{margin-bottom:10px}.wide:has(~.wide:not([hidden])){padding-bottom:0}
+  /* страница не короче окна: полоса сообщений стоит у его нижнего края, а полоса прокрутки есть и до того, как придут строки */
+  main{min-height:100svh}
+}
+/* без :has верх во всю высоту окна, а сообщения под кнопкой не знают про команду под ними: место под них обычное */
+@supports not selector(:has(a)){@media (min-width:821px){#bSay,#bNote,#bTakeSay,#mSay{margin-bottom:0!important}}}
+/* последняя строка без пары - во всю ширину; на широком окне подпись и число разошлись бы слишком далеко */
+@media (min-width:821px) and (max-width:1919px){.sheet dl div:last-child:nth-child(odd){grid-column:1/-1}}
+/* в узком поле ссылка на историю не помещается рядом с датами: ей своя строка */
+@media (min-width:821px) and (max-width:1179px){.work{--low:380px}.dial{margin-bottom:30px}.under{font-size:16px}}
+/* планшет и окно в пол-экрана: поля формы рядом, а строки - в один столбец, поэтому верх выше */
+@media (min-width:821px) and (max-width:1023px){
+  .work{--form:58vw;--num:clamp(40px,5svh,48px);--step:clamp(32px,3.6svh,40px)}
+  .work:has(~.wide:not([hidden])){--top:calc(var(--head) + var(--num) + var(--step)*7.4 + 164px);--dial:36vw}
+  .sheet dl{grid-template-columns:minmax(0,1fr)}.under{font-size:15px}
+}
+@media (min-width:1180px){.field.now .toHistory{justify-self:end;padding-right:0}}
+@media (min-width:1280px){.list th{white-space:nowrap}}
+
 /* ---------- цвета шапки: на компьютере она лежит на двух полях, на телефоне - на одном ---------- */
 .choosing{--tool:var(--paper)}.buyer,.miner,.history,.sales{--tool:var(--ink)}
 @media (min-width:821px){:is(.buyer,.history,.sales) header .brand{color:var(--paper);--focus:var(--now)}.choosing header{--focus:var(--now)}.choosing header .brand,.miner header .brand{color:var(--later);--focus:var(--later)}}
@@ -161,7 +203,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-underline-o
   .buyer,.history,.sales{--tool:var(--paper)}.choosing,.miner{--tool:var(--later)}
   .choosing header,.miner header{color:var(--later);--focus:var(--later)}:is(.buyer,.history,.sales) header{color:var(--paper);--focus:var(--now)}
   .miner #wallet{background:var(--later);color:var(--paper)}:is(.buyer,.history,.sales) #wallet{background:var(--now);color:var(--later)}
-  body{font-size:17px}
+  body{font-size:17px;display:flex;flex-direction:column;min-height:100svh}#strip{margin-top:auto} /* и на короткой странице полоса у нижнего края окна */
   header{padding:10px 16px;gap:4px}
   header .brand span{display:none}
   /* всё, на что нажимают пальцем, - не меньше 44 px */
@@ -172,14 +214,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-underline-o
   .role.later{text-align:center;padding:120px 20px 40px}
   .role b{font-size:clamp(56px,20vw,96px)}
   #choose .emblem{top:50%;width:min(56vw,230px,30svh);transform:translate(-50%,-50%) rotate(90deg)}
-  .work,.work:has(~.wide:not([hidden])){grid-template-columns:minmax(0,1fr);min-height:0}
-  .field{padding:72px 20px 20px;gap:14px}
-  .field h1{font-size:40px}
-  .dial{max-width:340px}
   dd{text-wrap:balance}:lang(zh) dd{word-break:keep-all}
-  .sheet{padding:28px 20px 40px}
-  .big{font-size:58px}.big.long{font-size:46px}.big.huge{font-size:35px}
-  .under{margin-top:4px;font-size:15px}
   .wide{padding:12px 20px 28px}.wide:last-child{padding-bottom:48px}
   footer{padding:14px 20px}
   /* строка таблицы становится карточкой «название: значение» */

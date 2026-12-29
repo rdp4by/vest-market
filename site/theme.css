@@ -3,12 +3,12 @@
   color-scheme:light;
   --now:#ff7a2f; --later:#2e1033; --ray:#f7c6da; --paper:#fbf6fa; --mute:#705a6e; --line:#e2d3df; --bad:#a8201a;
   /* белые участки: только они темнеют в тёмной теме */
-  --bg:var(--paper); --ink:var(--later); --panel:#fff; --soft:#f1e6ee; --soft2:#ecdbe7; --ghost:#c9b5c4; --rest:#f3cdb3; --tab:var(--paper); --tty:#1c0a1f; --btn:var(--later); --btnink:var(--paper); --chip:var(--later);
+  --bg:var(--paper); --ink:var(--later); --panel:#fff; --soft:#f1e6ee; --soft2:#ecdbe7; --ghost:#c9b5c4; --rest:#f3cdb3; --tab:var(--paper); --tty:#1c0a1f; --btn:var(--later); --btnink:var(--paper);
   --display:"Sofia Sans Extra Condensed","Arial Narrow",Impact,sans-serif;
   --text:"Sofia Sans","Segoe UI",system-ui,sans-serif;
   --mono:ui-monospace,Consolas,monospace;
 }
-[data-tone=dark]{color-scheme:dark;--bg:#170a1a;--ink:var(--paper);--panel:#211026;--soft:#36213c;--soft2:#452c4c;--ghost:#6d5672;--rest:#7c4628;--tab:#553a5c;--tty:#0b020d;--btn:var(--ray);--btnink:var(--later);--chip:#57395f;--mute:#b9a3b5;--line:#48324d;--bad:#ff9d9d}
+[data-tone=dark]{color-scheme:dark;--bg:#170a1a;--ink:var(--paper);--panel:#211026;--soft:#36213c;--soft2:#452c4c;--ghost:#6d5672;--rest:#7c4628;--tab:#553a5c;--tty:#0b020d;--btn:var(--ray);--btnink:var(--later);--mute:#b9a3b5;--line:#48324d;--bad:#ff9d9d}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
@@ -48,7 +48,6 @@ svg{display:block}
 .langs a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:9px;text-decoration:none}
 .langs a:hover{background:var(--soft)}
 .langs a[aria-current]{background:var(--ray);color:var(--later)}
-@media print{html{zoom:1!important;--z:1!important}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* ---------- размеры страниц ---------- */
 /* Поле от края окна, одно на всех страницах. На широком окне содержимое идёт от поля до поля: рамок по центру нет. */

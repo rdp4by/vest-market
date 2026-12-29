@@ -265,14 +265,17 @@ td a{display:inline-flex;align-items:center;min-height:44px;font:600 18px/1.3 va
   const memo = C.memo('landing', CFG.seen);
   let seen = memo.get() || {};
   function show() {
-    /* числа первого экрана - по лучшему предложению; когда известно, что его нет, - по последней покупке */
-    const best = seen.offer || (seen.done && (seen.trades || [])[0]);
-    for (const box of document.querySelectorAll('.stat')) { box.classList.toggle('wait', !best); box.hidden = !best && !!seen.done; }
-    if (best) {
-      put('nowPrice', price(best.rate, best.n) + ' GNK');
-      const year = best.apr ?? apr(best.rate, best.n);
+    /* Числа первого экрана - по лучшему предложению. Известно, что его нет, - чисел там нет, остаётся текст */
+    const { offer } = seen;
+    for (const box of document.querySelectorAll('.stat')) { box.classList.toggle('wait', !offer); box.hidden = !offer && (offer === null || !!seen.done); }
+    if (offer) {
+      put('nowPrice', price(offer.rate, offer.n) + ' GNK');
       const word = document.createElement('small'); word.textContent = 'до {x}'.replace('{x}', '');
-      $('nowApr').replaceChildren(year > 0 ? word : '', percent(year));
+      $('nowApr').replaceChildren(word, percent(offer.apr));
+    }
+    /* расчёт под графиком без предложений - по последней покупке */
+    const best = offer || (seen.done && (seen.trades || [])[0]);
+    if (best) {
       if (best.rate) rate = best.rate;
       /* ползунок стоит там, где лучшее предложение сейчас, пока его не сдвинули */
       if (!moved) $('passed').value = CFG.vesting - best.n;

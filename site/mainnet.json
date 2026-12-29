@@ -86,7 +86,7 @@
     "address": "https://gonka.gg/address/"
   },
   "contractSource": "https://github.com/DmitriyVoronov00/vestswap-contracts",
-  "audit": { "ru": "https://github.com/rdp4by/vest-market/blob/main/audit/AUDIT.md", "en": "https://github.com/rdp4by/vest-market/blob/main/audit/AUDIT.en.md" },
+  "audit": { "ru": "https://github.com/rdp4by/vest-market/blob/main/audit/AUDIT.pdf", "en": "https://github.com/rdp4by/vest-market/blob/main/audit/AUDIT.en.pdf" },
   "siteSource": { "ru": "https://github.com/rdp4by/vest-market", "en": "https://github.com/rdp4by/vest-market/blob/main/README.en.md" },
   "siteUrl": "https://vest.gonkamarket.eth.limo",
   "keplrChain": {

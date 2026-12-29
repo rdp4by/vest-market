@@ -1,6 +1,5 @@
 <style>
 /* В форме покупки пять строк: они плотнее обычных, чтобы кнопка была видна без прокрутки */
-#bForm dl div{min-height:47px;padding:3px 0}
 #bFinal{color:var(--ink)}
 /* на шкале бывает и фраза: внизу она не шире просвета между лучами */
 #bUnder{max-width:58%;margin-inline:auto;text-wrap:balance}
@@ -10,16 +9,43 @@
 /* адрес целиком и по возможности в одну строку: его сверяют глазами */
 #bRows div:has(.bTo){flex-wrap:wrap;gap:0 16px;padding:10px 0}
 #bRows .bTo{font-size:15px;overflow-wrap:anywhere;text-align:left}
-@media (max-width:820px){#bOffers .do span{text-align:left}}
+@media (max-width:820px){#bForm dl div{min-height:47px;padding:3px 0}#bOffers .do span{text-align:left}}
+/* ползунок лежит на линии поля: закрашена пройденная часть, остальное - сама линия, и цвет она не меняет. Ручка не заходит ни на число, ни на слова
+ * под линией: в низком окне они спускаются на --drop, в обеих колонках одинаково */
+#bSlide{--line:transparent;--knob:24px;position:relative;height:24px;margin:-13.5px 0 -10.5px}
+#bForm .ask:has(#bSlide:not([hidden])) .field2{border-color:var(--ink)}
+/* рамка фокуса - вокруг ручки: вокруг всей линии она перечеркнула бы число и слова */
+#bSlide:focus-visible{outline:0;--ring:0 0 0 2px var(--bg),0 0 0 5px var(--ink)}#bSlide::-webkit-slider-thumb{box-shadow:var(--ring,none)}#bSlide::-moz-range-thumb{box-shadow:var(--ring,none)}
+@media (min-width:821px){#bForm{--drop:max(0px,22.5px - var(--step)/2)}#bForm .have,#bTerm{margin-top:var(--drop)}}
+@media (max-width:820px){#bSlide{--knob:28px;height:44px;margin:-23.5px 0 -20.5px}#bForm .ask:has(#bSlide) .field2{padding-bottom:10px}#bPurse{margin-top:8px}}
 /* место под подсказкой занято и без неё: иначе форма прыгает, пока набирают сумму */
-@media (min-width:821px){#bNote,#bSay{margin-top:14px;min-height:52px}#bNote[hidden]{display:block!important;visibility:hidden}#bSay:not(:empty)~#bNote[hidden]{display:none!important}}
-@media (min-width:821px) and (max-height:960px){
-  #pageBuyer .sheet{padding-top:80px;padding-bottom:20px}
-  #bForm .ask:has(.have:not([hidden]))+.ask{margin-top:4px}
-  #bForm .have{min-height:40px}
-  #bForm dl div{min-height:38px}
-  #bForm .go{min-height:58px;margin-top:16px}
+@media (min-width:821px){#bNote[hidden]{display:block!important;visibility:hidden}#bSay:not(:empty)~#bNote[hidden]{display:none!important}}
+/* режим над суммой: не помещается в строку - слова встают в две */
+#bMode{margin-bottom:14px}#bMode button{flex:auto;min-width:min-content;padding:0 14px;font-size:16px;line-height:1.15;text-wrap:balance}:lang(zh) #bMode button{word-break:keep-all}
+/* компьютер: под каждой суммой её условия, режим - в строке шапки (она лежит сверху и щелчки сквозь себя пропускает) */
+@media (min-width:821px){
+  .buyer header{pointer-events:none}.buyer header>*{pointer-events:auto}
+  #bForm{align-self:stretch;display:grid;grid-template:auto auto 1fr/repeat(2,minmax(0,1fr));column-gap:var(--gap)}#bForm>:not(.ask){grid-column:1/-1}
+  #bForm .ask{grid-row:2;margin:0}#bFinal{line-height:23px}
+  #bMode{justify-self:start;margin-bottom:12px;padding:3px}#bMode button{min-height:38px}
+  #bRows{grid:repeat(3,auto)/auto-flow minmax(0,1fr);grid-row:3;align-self:center}#bGo{grid-row:4}#bRows div:has(.bTo){grid-area:4/1/5/3}
+  /* под кнопкой место на одну строку, вторая ложится в поле под ней; «Назад к покупкам» - в той же строке справа */
+  #bNote,#bSay{grid-row:5;margin:8px 12em calc(-20px - var(--drop)) 0;min-height:46px}#bSay:not(:empty)~#bNote{grid-row:6}#bForm .cmd{grid-row:7}
+  #bBack{grid-row:5;justify-self:end;width:auto;min-height:44px;margin:-1px 0 -17px;padding:0 0 10px}#bForm:has(#bBack[hidden]) :is(#bNote,#bSay){margin-right:0}
+  /* мои покупки: ссылки в ряд под кнопкой, сообщение под ними ничего не сдвигает */
+  #bHave{display:flex;flex-wrap:wrap;justify-content:center;column-gap:28px}#bHave>*{flex:0 0 100%}
+  #bHave .alt{flex:none;width:auto;min-height:44px;margin-top:2px;padding:0}#bTakeSay{order:2;margin:8px 0 -54px;min-height:46px}#bHave .cmd{order:3}#bHave:has(.cmd) .alt{order:4}
+  #pageBuyer .say:has(+.cmd){margin-bottom:0}
 }
+@media (min-width:1024px){
+  #bMode{position:absolute;top:16px;left:0;max-width:calc(100% - 322px);margin:0}
+  /* «отменить нельзя» - в строке надписи над полем, у правого края */
+  #bForm .ask:has(#bFinal){display:grid;grid-template:auto auto minmax(calc(var(--step) + var(--drop)),auto)/1fr auto;align-content:start}#bForm .ask:has(#bFinal) .have{display:contents}
+  #bForm .ask .field2,#bTerm{grid-column:1/-1}#bTerm{align-self:center}#bFinal{grid-area:1/2}
+}
+/* место для «берём …» есть и без него: иначе столбцы сдвигались бы, пока набирают сумму */
+@media (min-width:1100px){#bOffers :is(th:last-child,.do){width:316px}}
+@media (min-width:821px) and (max-width:1023px){#bTerm{margin-top:0}#bForm .have:has(#bFinal){padding-top:calc(var(--step)/2 - 11.5px)}#bRows{grid:auto/minmax(0,1fr)}#bRows div:has(.bTo){grid-area:auto}#bForm .have:has(#bFinal){flex-wrap:wrap;gap:0 8px}#bSay{margin-bottom:-43px;min-height:69px}#bUnder{max-width:62%}.big:has(:empty)+#bUnder{max-width:50%}}
 </style>
 <div class="work">
   <section class="field later" aria-label="Покупатель">
@@ -41,10 +67,11 @@
       <button class="alt" type="button" id="bMore">Купить ещё</button>
     </div>
     <form id="bForm">
-      <p class="chip" id="bPicked" hidden></p>
+      <div class="way" id="bMode" role="group" aria-label="Как выбирать предложения"><button type="button" id="bAuto">Авто: лучшие предложения</button><button type="button" id="bOwn"></button></div>
       <div class="ask">
         <label for="bSpend">Отдаю сейчас</label>
         <div class="field2"><input id="bSpend" inputmode="decimal" autocomplete="off" placeholder="0" aria-describedby="bBalance"><span>GNK</span></div>
+        <input class="slide" type="range" id="bSlide" min="0" max="1" value="0" aria-label="Отдаю сейчас" hidden>
         <div class="have" id="bPurse" hidden><span id="bBalance"></span><button class="max" type="button" id="bMax" hidden>Всё</button></div>
       </div>
       <div class="ask">
@@ -61,4 +88,4 @@
   </section>
 </div>
 <section class="wide" id="bMine" hidden><h2>Мои покупки</h2><div id="bMineList"></div></section>
-<section class="wide"><h2>Все предложения</h2><div id="bOffers"></div><button class="alt" type="button" id="bAll" hidden></button></section>
+<section class="wide" id="bSale"><h2>Все предложения</h2><div id="bOffers"></div><button class="alt" type="button" id="bAll" hidden></button></section>
