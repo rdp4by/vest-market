@@ -41,7 +41,7 @@
   function real(slot) {
     if (!even(slot)) ask(slot);
     /* Порция эпохи уже пришла, а номер её ещё прежний: показываем цену для n - 1, по которой и будем платить (orders) */
-    const s = S.epoch.window ? { ...slot, n: Math.max(1, slot.n - 1) } : slot, list = asked.has(s.vault) && App.schedule(s.vault);
+    const s = S.epoch.window ? { ...slot, n: Math.max(1, slot.n - 1) } : slot, list = App.schedule(s.vault, asked.has(s.vault)); // их могла уже спросить страница майнера
     return list && list.length ? M.withFlows(s, list) : s;
   }
   const known = (slot) => !!slot.flows || even(slot);

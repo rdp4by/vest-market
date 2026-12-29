@@ -94,12 +94,13 @@ button:disabled{cursor:default}
 .field .toHistory{display:grid;place-items:center;width:auto;min-height:44px;margin:0 auto;padding:0 12px}
 /* второй ряд действий под главной кнопкой */
 .more{display:flex;flex-wrap:wrap;justify-content:center;gap:0 28px;margin-top:8px}.more .alt{width:auto;margin:0}
-.say{margin-top:16px;overflow-wrap:anywhere}
+.say{margin-top:16px;overflow-wrap:anywhere;text-wrap:pretty}
 .say:empty{display:none}
 .say.bad,.bad .say,.bad dd{color:var(--bad)}
 .note{margin-top:14px;font-size:17px;overflow-wrap:anywhere;text-wrap:balance}
-/* команда для терминала */
-.cmd{margin-top:16px;scroll-margin:88px 0 24px}
+/* команда для терминала. В форме она стоит вместо полей и кнопок */
+.cmd{margin-top:16px}.cmd,.sheet>:has(>.cmd){scroll-margin:88px 0 24px}
+.sheet>:has(>.cmd)>:not(.say,.cmd){display:none!important}.sheet>:has(>.cmd)>.say{flex:none!important;margin:0!important;min-height:0!important}.sheet>:has(>.cmd)>.say:before{display:none}
 .cmd pre{max-height:230px;margin-top:10px;padding:14px;overflow:auto;border-radius:14px;background:var(--tty);color:#f3e6ef;font:13px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;--focus:var(--now)}
 .cmd .pill{width:100%;margin-top:12px}
 
@@ -183,6 +184,11 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-underline-o
   .sheet dl div{gap:6px;min-height:var(--step);border-bottom:0;box-shadow:0 1px var(--line)}
   .sheet .go{min-height:clamp(48px,7svh,58px);margin-top:calc(var(--step)*.4)}
   .sheet :is(.say,.note){font-size:17px;line-height:23px}
+  /* команда - той же высоты, что поля и кнопки, которые она сменила: таблица под ней не сдвигается. --was - эта высота, её ставит страница */
+  :is(#mForm,#bForm,#bHave):has(>.cmd){align-self:var(--fit);display:flex;flex-flow:column;min-height:var(--was)}
+  :is(#mForm,#bForm,#bHave)>.cmd{flex:1;display:flex;flex-direction:column;margin-top:12px}
+  .sheet .cmd pre{flex:1 1 96px;min-height:96px;max-height:none;margin:0}
+  .sheet .cmd .pill{flex:none;min-height:clamp(48px,7svh,58px)}.sheet .cmd .alt{flex:none;align-self:center;width:auto;min-width:44px;min-height:44px;margin:2px 0 clamp(-8px,5.5svh - 44px,0px);padding:0}
   .wide h2{margin-bottom:10px}.wide:has(~.wide:not([hidden])){padding-bottom:0}
 }
 /* без :has верх во всю высоту окна, а сообщения под кнопкой не знают про команду под ними: место под них обычное */

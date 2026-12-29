@@ -1,5 +1,5 @@
-/* Роль «Майнер»: выставить награды будущих эпох, открыть продажу пришедших, следить за остальными.
- * Справа одно из двух: форма «Выставить награды» или сводка по наградам. Ниже таблица «Мои награды».
+/* Роль «Майнер»: подключить рынок к наградам будущих эпох, открыть продажу пришедших, следить за остальными.
+ * Справа одно из двух: форма «Подключить рынок» или сводка по наградам. Когда есть что открыть, в сводке стоит скидка и сколько за неё дадут.
  * Данные на экране могли устареть, поэтому каждая транзакция собирается из свежих ответов сети: это make в каждом действии. */
 (function () {
   'use strict';
@@ -7,15 +7,17 @@
   const { $, S, cfg, net, el, put, row, text, show, wide, gnk, vgnk, call, stop } = App, M = VestMarket, C = VestCore;
   const FULL = cfg.vesting, AHEAD = 40; /* сеть назначает получателя не дальше 40 эпох */
   const OPEN = 10, TAKE = 30;           /* сколько наград в одной транзакции */
+  const USUAL = 10, MOST = 50;          /* скидка, %: пока майнер ничего не продавал и самая большая */
   const MUCH = 20;                      /* скидка, %, с которой переспрашиваем */
   const PHONE = matchMedia('(max-width:820px)');
   const SHOWN = 12, OLD = 5;            /* строк в таблице сразу; с этого места по порядку идёт прошлое */
 
-  let open = false;        /* форма поверх сводки: «Выставить ещё» */
+  let open = false;        /* форма поверх сводки: «Добавить эпохи» */
+  let typed = false;       /* скидку набрал майнер: не подставляем свою, пока есть что открывать */
   let whole = false;       /* показаны все строки таблицы */
   let allowed = {};        /* {эпоха: адрес}: чужие назначения, которые майнер разрешил заменить */
-  let sure = null;         /* большая скидка, о которой уже переспросили */
-  let edit = null;         /* смена скидки в строке: {id, form, input, go} */
+  let sure = null;         /* большая скидка и сумма, о которых уже переспросили */
+  let edit = null;         /* скидка в строке: {id, form, input, go, was, sale, name}; sale - награда, продажу которой открывают */
   let boxes = null, boxesFor = '';   /* {эпоха: адрес ящика}, считает сама страница */
   const dues = new Map();  /* ящик -> награда его эпохи по сводке сети, null - неизвестна */
 
@@ -62,7 +64,7 @@
     boxesFor = key; boxes = null;
     if (key) vaults(me(), S.epoch.epoch).then((x) => { if (boxesFor === key) { boxes = x; App.draw(); } }, console.error);
   }
-  /* Что выставить: many ближайших эпох. may - разрешённые замены: разрешён тот адрес, который майнер видел. Сменился адрес - спросим снова. */
+  /* Что подключить: many ближайших эпох. may - разрешённые замены: разрешён тот адрес, который майнер видел. Сменился адрес - спросим снова. */
   function planFor(many, may, now, slots, recipients, vaults) {
     const named = Object.fromEntries(Object.entries(recipients).filter(([e, to]) => may[e] !== to));
     return M.createPlan({ epoch: now.epoch, toEpoch: now.toEpoch, count: many, slots: slots.filter((s) => !s.old), recipients: named, miner: me(), vaults, guardBlocks: cfg.guardBlocks });
@@ -88,28 +90,54 @@
   /* Команда для терминала должна появиться рядом с нажатой кнопкой, а не наверху страницы. */
   function byTable() { if (S.key.pubkey) return 'mSay'; $('mWide').scrollIntoView(); return 'mListSay'; }
 
-  /* Лишняя цифра в скидке отдаёт награду за полцены, а проданного не вернуть: о большой скидке переспрашиваем один раз */
-  function doubt(ppm, n, have) {
-    if (discount(ppm, n) <= MUCH || sure === ppm) return;
-    sure = ppm;
-    throw stop(put('Скидка {rate}: за {have} вы получите {price}. Если так и задумано, нажмите ещё раз', { rate: share(discount(ppm, n)), have: vgnk(have), price: gnk(M.price(have, n, ppm, M.ALL)) }));
+  /* ---------- скидка ---------- */
+  /* Контракт требует скидку уже для нового ящика, но действует она только с открытия продажи. В ящик пишем прежнюю, а спрашиваем майнера, когда он
+   * открывает: награда пришла, и видно, сколько за неё дадут.
+   * Прежнюю помнит это устройство: в сети видна уже сниженная за опоздание, и с каждым опозданием она сползала бы дальше. Не помнит - берём скидку
+   * последней продажи, а без продаж - записанную в ящике. */
+  const habit = C.memo('rate', cfg.market.address, 365), keep = (who, x) => habit.set({ ...habit.get(), [who]: x });
+  function prior(slots) {
+    const said = (habit.get() || {})[me()], [last] = slots.filter((s) => s.opened != null).sort((a, b) => b.opened - a.opened || b.epoch - a.epoch);
+    return said ?? (last ? Math.round(10 * discount(last.rate, FULL)) / 10 : null);
+  }
+  const usual = (slots) => Math.min(MOST, prior(own()) ?? Math.round(10 * discount(slots[slots.length - 1].rate, FULL)) / 10);
+  /* Что предложить. Рынок берёт скидку за 180 порций, сколько бы их ни осталось. Часть уже пришла - уступать за остальные столько же незачем: снижаем.
+   * flows - порции каждого ящика, null - ещё неизвестны. */
+  function offer(slots, flows) {
+    const was = usual(slots), rate = M.rateFor(was / 100, FULL), all = Number(sum(slots, (s) => s.locked));
+    const fair = flows.every(Boolean) ? discount(slots.reduce((x, s, i) => x + Number(s.locked) / all * M.lateRate(rate, flows[i]), 0), FULL) : was;
+    return was - fair < 0.25 ? was : Math.round(10 * fair) / 10;
+  }
+  /* Записано то же, что видно на экране, - менять незачем: лишний вызов стоит комиссии */
+  const rateAt = (s, x) => share(discount(s.rate, FULL)) === share(x) ? s.rate : M.rateFor(x / 100, FULL);
+  function readRate(line, n) {
+    const x = /^\d+([.,]\d{0,2})?$/.test(line.trim()) ? Number(line.replace(',', '.')) : NaN, most = Math.min(MOST, Math.floor(10 * discount(M.MAX_RATE, n)) / 10);
+    if (!(x <= most)) throw stop(put('Скидка этой награды сейчас может быть от 0 до {most}', { most: share(most) }));
+    return x;
+  }
+  /* Лишняя цифра в скидке отдаёт награду за полцены, а проданного не вернуть: о большой скидке переспрашиваем один раз.
+   * Другая сумма - другой вопрос: «да» про одну награду не относится к остальным */
+  function doubt(x, have, price) {
+    const about = [x, have].join();
+    if (x <= MUCH || sure === about) return;
+    sure = about;
+    throw stop(put('Скидка {rate}: за {have} вы получите {price}. Если так и задумано, нажмите ещё раз', { rate: share(x), have: vgnk(have), price: gnk(price) }));
   }
 
   /* ---------- действия ---------- */
-  function listing() {
-    /* выбор запоминаем сейчас: пока сеть отвечает, ползунок могут сдвинуть */
-    const ppm = M.rateFor(rate.value() / 100, FULL), many = count.value(), may = allowed;
-    let plan, before, rates;
+  function connect() {
+    /* выбор запоминаем сейчас: пока сеть отвечает, число могут сменить */
+    const many = count.value(), may = allowed, more = open;
+    let plan, before, ppm, last;
     App.act({
       where: 'mSay',
       make: async () => {
         const [now, slots, named] = await Promise.all([net.epochInfo(), net.slots(true), net.claimRecipients(me())]);
         plan = planFor(many, may, now, slots, named, await vaults(me(), now.epoch));
-        if (!plan.entries.length) throw stop('Эти эпохи уже выставлены или назначены на другой адрес');
+        if (!plan.entries.length) throw stop('Эти эпохи уже подключены или назначены на другой адрес');
         await checkVaults(plan.entries);
-        if (plan.create.length) doubt(ppm, FULL, total(S.me && S.me.reward) || 100n * C.UNIT);
-        /* у готового ящика своя скидка - та, с которой его создали */
-        rates = new Set(slots.filter((s) => !s.old && s.miner === me() && plan.assign.includes(s.epoch)).map((s) => share(discount(s.rate, s.n))));
+        last = Math.max(...epochsOf(plan.entries), ...epochsOf(slots.filter((s) => s.miner === me() && s.vault === named[s.epoch])));
+        ppm = M.rateFor((prior(slots.filter((s) => s.miner === me())) ?? USUAL) / 100, FULL);
         before = plan.entries.map((x) => ({ ...x, to: named[x.epoch], old: slots.some((s) => s.old && s.vault === named[x.epoch]) })).filter((x) => x.to && x.to !== me() && x.to !== x.recipient);
         const create = plan.create.length ? [call({ create_slots: { epochs: plan.create, rate_ppm: ppm } })] : [];
         return [...create, C.recipients(me(), plan.entries)];
@@ -117,44 +145,43 @@
       what: () => {
         const { create, assign } = plan, n = create.length, boxes = put(C.plural(n, '{n} ящик', '{n} ящика', '{n} ящиков'), { n });
         return App.parts([
-          n && put(n > 1 ? 'создать {boxes} со скидкой {rate} и направить в них {rewards}' : 'создать ящик со скидкой {rate} и направить в него {rewards}', { boxes, rate: share(discount(ppm, FULL)), rewards: rewards('what', create) }),
-          assign.length && put(assign.length > 1 ? 'направить {rewards} в ящики, созданные раньше со скидкой {rates}' : 'направить {rewards} в ящик, созданный раньше со скидкой {rates}', { rewards: rewards('what', assign), rates: App.list(rates) }),
+          n && put(n > 1 ? 'создать {boxes} и направить в них {rewards}' : 'создать ящик и направить в него {rewards}', { boxes, rewards: rewards('what', create) }),
+          assign.length && put(assign.length > 1 ? 'направить {rewards} в ящики, созданные раньше' : 'направить {rewards} в ящик, созданный раньше', { rewards: rewards('what', assign) }),
           before.length && put(before.length > 1 ? 'раньше эпохи {list} были назначены на {to}' : 'раньше эпоха {list} была назначена на {to}', { list: span(epochsOf(before)), to: App.list(new Set(before.map((x) => x.old ? 'прежний рынок' : addresses([x.to])))) }),
+          n && put('скидка пока {rate}, свою выберете потом', { rate: share(discount(ppm, FULL)) }),
         ]);
       },
-      done: () => put('Готово. Первая награда придёт {day}. Тогда проверьте скидку и откройте продажу', { day: App.day(until(plan.entries[0].epoch)) }),
-      after: () => { open = false; allowed = {}; chosen = ''; },
+      /* эпохи добавили к прежним - первая награда не из них, и открывать, может быть, уже есть что */
+      done: () => more ? put('Готово. Рынок подключён до {day}', { day: App.day(until(last)) }) : put('Готово. Первая награда придёт {day}. Тогда выберите скидку и откройте продажу', { day: App.day(until(plan.entries[0].epoch)) }),
+      after: () => { open = false; allowed = {}; },
     });
   }
 
   const notYet = (s, reward) => put('В ящике {have}, а награда эпохи {epoch} — {due}. Подождите, она ещё не пришла', { have: vgnk(s.locked), epoch: s.epoch, due: C.formatGnk(total(reward)) });
-  /* Продажу открывают позже, чем пришла награда: рынок взял бы скидку и за порции, которых уже нет. Снижаем ставку в той же транзакции - после неё
-   * по прежней цене успели бы купить. Если выигрыш меньше комиссии за лишний вызов, оставляем как есть. */
-  async function inFull(s) {
-    const rate = M.lateRate(s.rate, await net.schedule(s.vault)), gain = priceOf(s, rate) - priceOf(s);
-    return gain > M.about('rate', 2, cfg) - M.about('rate', 1, cfg) ? { ...s, rate, late: true } : s;
-  }
-  /* anyway - майнер сам решил продавать то немногое, что уже лежит в ящике */
-  function openSale(slots, where, anyway) {
-    let list, early;
+  /* percent - откуда взять скидку, chosen - стать ли ей прежней: её набрал сам майнер и не для одной из ждущих наград. Иначе прежняя та же.
+   * anyway - он сам решил продавать то немногое, что уже лежит в ящике */
+  function openSale(slots, percent, chosen, where, anyway) {
+    const who = me(), before = usual(slots), learned = () => keep(who, chosen ? x : before);
+    let list, early, x;
     App.act({
       where,
       make: async () => {
+        x = percent();
         list = (await fresh(slots)).filter((s) => s.opened == null && s.locked > 0n);
         if (!list.length) throw stop('Продажа уже открыта');
         const due = await six(list, (s) => net.reward(s.miner, s.epoch)), came = list.filter((s, i) => M.openCheck(s, due[i]) === 'ok');
         early = !came.length;
         if (early && !anyway) throw stop(notYet(list[0], due[0]));
-        if (!early) list = await six(came, inFull);
-        return list.flatMap((s) => [...s.late ? [call({ set_rate: { slot_id: s.no, rate_ppm: s.rate } }, s)] : [], call({ activate: { slot_id: s.no } }, s)]);
+        list = (early ? list : came).map((s) => ({ ...s, rate: rateAt(s, x), was: s.rate }));
+        doubt(x, sum(list, unsold), sum(list, (s) => priceOf(s)));
+        /* ставка и открытие - в одной транзакции: между ними успели бы купить по записанной */
+        return list.flatMap((s) => [...s.rate === s.was ? [] : [call({ set_rate: { slot_id: s.no, rate_ppm: s.rate } }, s)], call({ activate: { slot_id: s.no } }, s)]);
       },
-      what: () => {
-        const late = [...new Set(list.filter((s) => s.late).map((s) => discount(s.rate, s.n)).sort((a, b) => a - b).map((x) => share(x)))];
-        return App.parts([put(early ? 'открыть продажу {rewards} раньше времени: пока в ящике {have}. Саму награду на рынке потом уже не продать' : 'открыть продажу {rewards}: {have} за {price}',
-          { rewards: rewards('of', epochsOf(list)), have: vgnk(sum(list, unsold)), price: gnk(sum(list, (s) => priceOf(s))) }),
-        late.length && put(late.length > 1 ? 'скидка от {a} до {b}, потому что часть порций уже пришла' : 'скидка {a}, потому что часть порций уже пришла', { a: late[0], b: late[late.length - 1] })]);
-      },
+      what: () => put(early ? 'открыть продажу {rewards} со скидкой {rate} раньше времени: пока в ящике {have}. Саму награду на рынке потом уже не продать' : 'открыть продажу {rewards} со скидкой {rate}: {have} за {price}',
+        { rewards: rewards('of', epochsOf(list)), rate: share(discount(list[0].rate, FULL)), have: vgnk(sum(list, unsold)), price: gnk(sum(list, (s) => priceOf(s))) }),
       done: 'Готово. Продажа открыта',
+      sent: learned, /* не дожидаясь блока: страницу могут перезагрузить, а счёт сменить */
+      after: () => { learned(); if (edit && list.some((s) => s.id === edit.id)) edit = null; }, /* команда для терминала: о ней узнаём только здесь */
     });
   }
 
@@ -209,12 +236,10 @@
     slot.old ? 'снять с продажи остаток {rewards}: {have}. Вернуть его в продажу на этом сайте нельзя. Купленное останется у покупателей' : 'снять с продажи остаток {rewards}: {have}. Купленное останется у покупателей', 'Готово. Награда снята с продажи');
   const resume = (slot) => change(slot, (s) => ({ set_for_sale: { slot_id: s.no, for_sale: true } }),
     'вернуть в продажу остаток {rewards}: {have} за {price}', 'Готово. Награда снова в продаже');
-  function changeRate(slot, typed) {
+  function changeRate(slot, line) {
     change(slot, (s) => {
-      const x = /^\d+([.,]\d{0,2})?$/.test(typed.trim()) ? Number(typed.replace(',', '.')) : NaN, most = Math.floor(10 * discount(M.MAX_RATE, s.n)) / 10;
-      if (!(x <= most)) throw stop(put('Скидка этой награды сейчас может быть от 0 до {most}', { most: share(most) }));
-      const ppm = M.rateFor(x / 100, s.n);
-      doubt(ppm, s.n, unsold(s));
+      const x = readRate(line, s.n), ppm = M.rateFor(x / 100, s.n);
+      doubt(x, unsold(s), priceOf(s, ppm));
       return { set_rate: { slot_id: s.no, rate_ppm: ppm } };
     }, 'сменить скидку {rewards} на {rate}: {have} за {price}', 'Готово. Скидка изменена', () => { edit = null; });
   }
@@ -259,7 +284,7 @@
   const RANK = { ready: 0, loose: 1, ahead: 2, running: 2, arriving: 2, selling: 3, paused: 3, rest: 3, missing: OLD, soldout: OLD, ended: OLD };
   const STATE = { ahead: 'Впереди', running: 'Идёт сейчас', arriving: 'Ждёт вашу ноду', missing: 'Не пришла в ящик', ready: 'Ждёт открытия',
     selling: 'В продаже', paused: 'Снята с продажи', rest: 'Остаток ваш', soldout: 'Продана', ended: 'Закончилась' };
-  /* Строки таблицы. Одинаковые будущие эпохи - одной строкой. На прежнем рынке сайт ничего не выставляет: оттуда можно забрать своё и снять с продажи,
+  /* Строки таблицы. Одинаковые будущие эпохи - одной строкой. На прежнем рынке сайт ничего не продаёт: оттуда можно забрать своё и снять с продажи,
    * а неоткрытая награда там - просто остаток майнера. */
   function group() {
     const now = S.epoch && S.epoch.epoch, named = S.me && S.me.recipients, rows = new Map(), here = new Set(own().filter((s) => !s.old).map((s) => s.epoch));
@@ -270,7 +295,7 @@
       /* пустой ящик прежнего рынка: награда этой эпохи идёт или пришла не в него. О назначениях узлы ещё не сказали - значит, на нынешний, если ящик есть и там */
       const empty = s.old && s.opened == null && !s.locked && !s.claimable;
       if (s.old && to || empty && (named ? ['missing', 'ended'].includes(state) && named[s.epoch] !== s.vault : here.has(s.epoch))) continue;
-      const key = s.epoch > now ? [state, s.rate, to, s.old].join() : s.id, same = rows.get(key);
+      const key = s.epoch > now ? [state, to, s.old].join() : s.id, same = rows.get(key);
       if (same) { same.slots.push(s); continue; }
       const old = RANK[state] === OLD, pay = worthTaking(s), less = state === 'ready' && M.openCheck(s, dues.get(s.vault)) === 'less';
       rows.set(key, { key, s, slots: [s], state, to, pay, less, rank: old && pay ? OLD - 1 : RANK[state] });
@@ -289,7 +314,7 @@
   }
 
   function stateOf(r) {
-    if (r.to) return r.to === me() ? 'Пойдёт на ваш кошелёк' : put('Пойдёт на {to}', { to: addresses([r.to]) });
+    if (r.to) return r.to === me() ? 'Пойдёт на ваш кошелёк' : put('Пойдёт на {to}', { to: addresses([r.to]).replace('…', '$&\u2060') }); /* короткий адрес не рвётся посередине */
     if (r.s.old && r.state === 'selling') return 'В продаже на прежнем рынке';
     if (r.s.old && r.state === 'paused') return 'Снята с продажи на прежнем рынке';
     if (r.s.old && ['ahead', 'running', 'arriving'].includes(r.state)) return 'Придёт на прежний рынок';
@@ -299,8 +324,8 @@
     if (edit && edit.id === s.id) return [edit.form, { text: 'Отмена', on: endEdit }];
     return [
       pay && { text: put('Забрать {sum}', { sum: gnk(s.claimable) }), on: () => take([s], byTable()) },
-      !s.old && ['ready', 'selling', 'paused'].includes(state) && { text: 'Скидка', on: () => startEdit(s) },
-      state === 'ready' && { text: less ? 'Открыть всё равно' : 'Открыть', on: () => openSale([s], byTable(), less) },
+      state === 'ready' && { text: less ? 'Открыть всё равно' : 'Открыть', on: () => startEdit(s, less) },
+      !s.old && ['selling', 'paused'].includes(state) && { text: 'Скидка', on: () => startEdit(s) },
       state === 'loose' && { text: to === me() ? 'Назначить' : 'Заменить', on: () => assign(slots) },
       state === 'selling' && { text: 'Не продавать', on: () => pause(s) },
       !s.old && state === 'paused' && { text: 'Продавать', on: () => resume(s) },
@@ -310,52 +335,58 @@
     { name: 'Эпоха', cell: (r) => span(epochsOf(r.slots)) },
     /* extra - награда, которая пришла после открытия продажи: она не продаётся и вся достанется майнеру */
     { name: 'В ящике (V)GNK', num: true, cell: ({ s }) => s.locked + s.extra ? C.formatGnk(s.locked + s.extra) : '' },
-    { name: 'Скидка', cell: ({ s, state }) => RANK[state] < OLD && state !== 'rest' ? share(discount(s.rate, s.n)) : '' },
+    { name: 'Скидка', cell: ({ s, state }) => ['selling', 'paused'].includes(state) ? share(discount(s.rate, s.n)) : '' }, /* до открытия её ещё не выбрали */
     { name: 'Продано', cell: ({ s }) => s.opened == null ? '' : App.pct(s.free ? Math.min(99, s.sold / 1e4) : 100) }, /* 99,6 % - ещё не всё */
     { name: 'Получено GNK', num: true, cell: ({ s }) => s.opened == null ? '' : C.formatGnk(s.proceeds) },
     { name: 'Состояние', cell: stateOf },
     { name: '', cell: actions },
   ];
 
-  /* Поле живёт, пока его не закроют: данные вокруг обновляются, набранное остаётся. */
-  function startEdit(s) {
-    const was = C.fixed(discount(s.rate, s.n), 1).replace(/\D0$/, ''), input = el('input', { inputmode: 'decimal', autocomplete: 'off', 'aria-label': 'Новая скидка', value: was }), go = el('button', { class: 'small' }, 'Сменить');
+  const line = (x) => C.fixed(x, 1).replace(/\D0$/, '');
+  /* Поле живёт, пока его не закроют: данные вокруг обновляются, набранное остаётся. Продажу открывают из того же поля: скидку выбирают тогда же. */
+  function startEdit(s, less) {
+    const sale = s.opened == null && s, name = sale ? less ? 'Открыть всё равно' : 'Открыть' : 'Скидка', was = line(sale ? offer([s], [App.schedule(s.vault)]) : discount(s.rate, s.n));
+    const input = el('input', { inputmode: 'decimal', autocomplete: 'off', 'aria-label': sale ? 'Скидка покупателю' : 'Новая скидка', value: was }), go = el('button', { class: 'small' }, sale ? 'Открыть' : 'Сменить');
     /* скидку не тронули - платить комиссию не за что */
-    const submit = (e) => { e.preventDefault(); if (input.value === was) endEdit(); else changeRate(s, input.value); };
+    const others = () => group().some((r) => r.state === 'ready' && !r.less && r.s.id !== s.id);
+    const submit = (e) => { e.preventDefault(); if (sale) openSale([s], () => readRate(input.value, FULL), input.value !== edit.was && !others(), byTable(), less); else if (input.value === was) endEdit(); else changeRate(s, input.value); };
     const form = el('form', { class: 'edit', onsubmit: submit, onkeydown: (e) => { if (e.key === 'Escape') endEdit(); } }, input, el('span', {}, '%'), go);
-    edit = { id: s.id, form, input, go }; sure = null;
+    edit = { id: s.id, form, input, go, was, sale, name }; sure = null;
     App.draw(); input.focus(); input.select();
   }
+  /* Порции пришли, а скидку в строке ещё не трогали: подставляем с их учётом. false - пока не пришли */
+  function filled() {
+    const flows = edit.sale && App.schedule(edit.sale.vault);
+    if (flows && edit.input.value === edit.was) { const now = line(offer([edit.sale], [flows])); if (now !== edit.was) edit.input.value = edit.was = now; }
+    return !edit.sale || !!flows;
+  }
   function endEdit() {
-    const cell = edit.form.parentNode;
+    const cell = edit.form.parentNode, { name } = edit;
     edit = null; App.draw();
     /* на кнопку, которой поле открыли: соседняя «Забрать» сразу просит подпись */
-    const from = cell && ([...cell.children].find((b) => b.textContent === 'Скидка') || cell.firstChild); if (from) from.focus();
+    const from = cell && ([...cell.children].find((b) => b.textContent === name) || cell.firstChild); if (from) from.focus();
   }
 
   /* ---------- намерения купить ---------- */
   /* Заявки покупателей с сайта VestSwap: сколько GNK готовы отдать и с какой скидки. Спрашиваем раз в две минуты, пока открыта эта страница. */
-  let wants = null, wantsAt = 0, every = false, chosen = ''; /* null - ответа ещё не было */
+  let wants = null, wantsAt = 0, every = false; /* null - ответа ещё не было */
   const WANTS = [
     { name: 'Покупатель', cell: (x) => App.short(x.address) },
     { name: 'Готов отдать GNK', cell: (x) => C.formatGnk(x.amount), num: true },
     { name: 'Скидка', cell: (x) => put('от {x}', { x: share(x.discount, 2) }) },
     { name: 'Обновлено', cell: (x) => C.dayAt(x.at) },
-    { name: '', cell: (x) => ({ text: 'Выбрать', on: () => choose(x) }) },
   ];
   function askWants() {
     if (Date.now() - wantsAt < 120000) return;
     wantsAt = Date.now();
     net.intents().then(M.intents).then((list) => { wants = list; }, () => { wants ||= []; }).then(App.draw);
   }
-  /* Скидка этого покупателя встаёт в форму. Если на экране сводка, форма открывается поверх неё. */
-  function choose(x) { chosen = x.address; sure = null; rate.set(x.discount); turn(true); }
   function drawWants() {
     if (!cfg.intents) return;
     askWants();
-    const size = PHONE.matches ? 5 : 10, rows = (wants || []).map((x) => ({ ...x, key: x.address, on: x.address === chosen && x.discount === rate.value() }));
+    const size = PHONE.matches ? 5 : 10, rows = (wants || []).map((x) => ({ ...x, key: x.address }));
     if (wants) show('mWants', rows.length > 0); /* намерений нет или сервер не ответил - нет и таблицы */
-    App.table('mWantsList', WANTS, rows.filter((x, i) => every || i < size || x.on), 'Загружаю…');
+    App.table('mWantsList', WANTS, every ? rows : rows.slice(0, size), 'Загружаю…');
     show('mWantsAll', rows.length > size); text('mWantsAll', every ? 'Свернуть' : put('Показать все {n}', { n: rows.length }));
   }
 
@@ -366,52 +397,41 @@
     ['mGo', 'mTwo', 'mThree', 'mFour'].forEach((id, i) => { const j = jobs[i]; show(id, !!j); if (j) App.button(id, j.text, j.ok !== false); });
   }
   function turn(on) {
-    open = on; if (!on) { allowed = {}; chosen = ''; } App.say('mSay', ''); App.draw();
+    open = on; if (!on) allowed = {}; App.say('mSay', ''); App.draw();
     /* не в поле: на телефоне выскочила бы клавиатура */
     $(on ? 'mCount' : 'mGo').focus({ preventScroll: true });
     if ($('mForm').getBoundingClientRect().top < 0) if (PHONE.matches) $('mForm').scrollIntoView(); else scrollTo(0, 0);
   }
 
-  /* Почему выставить нельзя */
+  /* Почему подключить нельзя */
   function trouble() {
     if (S.me && S.me.participant === false) return 'Этот адрес не зарегистрирован как майнер Gonka';
-    if (S.me && !S.me.recipients) return 'Узел не ответил, куда сейчас назначены ваши награды. Пока это неизвестно, выставить их нельзя';
+    if (S.me && !S.me.recipients) return 'Узел не ответил, куда сейчас назначены ваши награды. Пока это неизвестно, подключить рынок нельзя';
     return '';
   }
+  /* Возвращает эпохи, которые подключит нажатие: они светятся на дуге заранее */
   function drawForm(live) {
-    /* без кошелька и до ответа сети плана нет, известна только комиссия за любые n эпох */
-    const many = count.value(), plan = many && S.me && S.me.recipients && boxes ? planFor(many, allowed, S.epoch, S.slots, S.me.recipients, boxes) : null;
-    /* У ящика, созданного раньше, своя скидка. Новых ящиков нет - считаем по ней, а не по набранной */
-    const typed = rate.value(), asked = M.rateFor((typed || 0) / 100, FULL), kept = plan ? own().filter((s) => !s.old && plan.assign.includes(s.epoch)) : [];
-    /* сколько GNK сразу: за последнюю награду, а без неё - за 1 (V)GNK */
-    const ppm = kept.length && !plan.create.length ? kept[0].rate : asked, last = total(S.me && S.me.reward), now = (x) => M.price(x, FULL, ppm, M.ALL);
-    App.big('mBig', typed == null ? '…' : last ? about(now(last)) : C.fixed(Number(now(C.UNIT)) / 1e9, 3).replace(/0$/, '') + ' GNK');
-    text('mUnder', last ? 'сразу за такую же награду' : 'сразу за 1 (V)GNK');
-    /* столько покупатель увидит в списке предложений, если награда будет такой же */
-    const apr = M.offerApr({ locked: last || 600n * C.UNIT, n: FULL, rate: ppm, free: M.ALL }, cfg);
-    text('mApr', typed == null ? 'Можно от 0 до 50 %' : put('Покупателю {apr} годовых после комиссий', { apr: App.pct(apr) })); $('mApr').classList.toggle('bad', typed == null);
-
-    const epochs = plan ? plan.entries.map((x) => x.epoch) : [], n = plan ? epochs.length : many || 0, create = plan ? plan.create.length : n;
+    /* без кошелька и до ответа сети плана нет: показываем ближайшие эпохи и комиссию за них */
+    const many = count.value(), why = trouble(), plan = many && S.me && S.me.recipients && boxes ? planFor(many, allowed, S.epoch, S.slots, S.me.recipients, boxes) : null;
+    const first = S.epoch && S.epoch.epoch + (inTime(S.epoch, S.epoch.epoch + 1) ? 1 : 2), epochs = plan ? plan.entries.map((x) => x.epoch) : S.epoch && !why ? Array.from({ length: many || 0 }, (_, i) => first + i) : [];
+    const n = plan ? epochs.length : many || 0, create = plan ? plan.create.length : n, last = total(S.me && S.me.reward);
     const fee = create ? M.about('create', create, cfg) : M.about('recipients', n, cfg);
+    App.big('mBig', many ? put(C.plural(n, '{n} эпоха', '{n} эпохи', '{n} эпох'), { n }) : '…');
+    text('mUnder', n === 1 ? 'награда пойдёт на рынок' : 'награды пойдут на рынок');
     $('mRows').replaceChildren(...[
       last && row('Последняя награда', vgnk(last)),
       epochs.length && row(put(n > 1 ? 'Награды эпох {list}' : 'Награда эпохи {list}', { list: span(epochs) }), comes(epochs)),
-      kept.some((s) => s.rate !== asked) && row(put(kept.length > 1 ? 'Скидка ящиков эпох {list}' : 'Скидка ящика эпохи {list}', { list: span(epochsOf(kept)) }), App.list(new Set(kept.map((s) => share(discount(s.rate, FULL)))))),
       n && row('Комиссия сети', '≈\u00a0' + App.fee(fee)),
     ].filter(Boolean));
 
     drawOther(plan ? plan.skipped : [], epochs.filter((e) => allowed[e]));
-    const hint = many ? onButton(plan, fee) : 'Введите число эпох';
-    buttons([{ text: hint || 'Выставить награды', ok: typed != null && !!plan && n > 0 && !hint && !trouble(), on: listing }, live && { text: 'Назад', on: () => turn(false) }]);
-    /* что подписывают, то и на экране */
-    $('mRate').readOnly = $('mAsk').querySelector('.slide').disabled = S.busy; count.lock(S.busy);
+    const hint = !many ? 'Введите число эпох' : plan && !n && !plan.skipped.length ? 'Все 40 эпох уже подключены' : plan ? poor(fee) : '';
+    buttons([{ text: hint || 'Подключить рынок', ok: !!plan && n > 0 && !hint && !why, on: connect }, live && { text: 'Назад', on: () => turn(false) }]);
+    count.lock(S.busy); /* что подписывают, то и на экране */
+    return why ? [] : epochs;
   }
   /* Короткая причина - прямо на кнопке */
-  function onButton(plan, fee) {
-    if (!plan) return '';
-    if (!plan.entries.length && !plan.skipped.length) return 'Все 40 эпох уже выставлены';
-    return S.me.balance < fee ? put('Нужно {fee} на комиссию сети', { fee: '≈\u00a0' + App.fee(fee) }) : '';
-  }
+  const poor = (fee) => S.me && S.me.balance < fee ? put('Нужно {fee} на комиссию сети', { fee: '≈\u00a0' + App.fee(fee) }) : '';
   /* Эпохи, у которых уже есть чужой получатель: kept - не тронуты, replaced - майнер разрешил заменить */
   function drawOther(kept, replaced) {
     const list = kept.length ? kept : replaced, many = list.length > 1;
@@ -425,37 +445,57 @@
     $('mReplace').onclick = () => { allowed = kept.length ? { ...allowed, ...Object.fromEntries(kept.map((e) => [e, S.me.recipients[e]])) } : {}; changed(); };
   }
 
+  /* Скидка и сколько за неё дадут: для наград, продажу которых откроет одно нажатие. Возвращает комиссию и причину, почему нажать нельзя */
+  function drawSale(slots) {
+    let waits = 0; /* порции спрашиваем по три ящика: узлы не любят много запросов сразу */
+    const flows = slots.map((s) => { const list = waits < 3 ? App.schedule(s.vault) : null; if (!list) waits++; return list; });
+    if (!typed && !S.busy) { const x = offer(slots, flows); if (x !== rate.value()) rate.set(x); }
+    const x = rate.value(), list = slots.map((s) => ({ ...s, rate: rateAt(s, x || 0) })), changed = list.filter((s, i) => s.rate !== slots[i].rate).length;
+    const have = sum(list, unsold), epochs = epochsOf(list), aprs = waits || x == null ? [] : list.map((s, i) => M.offerApr(M.withFlows(s, flows[i]), cfg));
+    const price = sum(list, (s) => priceOf(s)), [a, b] = aprs.length ? [Math.min(...aprs), Math.max(...aprs)].map((y) => App.pct(y)) : [];
+    const gets = x == null ? '…' : C.formatGnk(price, price < 1000n * C.UNIT ? 2 : 0);
+    text('mGets', gets); $('mGets').classList.toggle('long', gets.length > 6);
+    text('mFor', put(epochs.length > 1 ? 'за {have}, эпохи {list}' : 'за {have}, эпоха {list}', { have: vgnk(have), list: span(epochs) }));
+    text('mApr', x == null ? 'Можно от 0 до 50 %' : waits ? 'Загружаю…' : put('Покупателю {a} годовых после комиссий', { a: a === b ? a : a.replace(/\D+$/, '') + '–' + b }));
+    $('mApr').classList.toggle('bad', x == null);
+    $('mRate').readOnly = $('mAskRate').querySelector('.slide').disabled = S.busy; /* что подписывают, то и на экране */
+    const fee = M.about('activate', list.length, cfg) + (changed ? M.about('rate', changed + 1, cfg) - M.about('rate', 1, cfg) : 0n);
+    return { x, fee, hint: poor(fee), ok: x != null && !waits };
+  }
   function drawHave(list, lit, all) {
     const of = (...states) => list.filter((r) => states.includes(r.state) && !r.to && !r.less).flatMap((r) => r.slots);
-    const ready = of('ready').reverse(), selling = of('selling'), ahead = of('ahead'), next = epochsOf(of('ahead', 'running'));
+    const ready = of('ready').reverse(), now = ready.slice(0, fits('open', OPEN)), later = ready.slice(now.length), sale = now.length ? drawSale(now) : null, selling = of('selling'), ahead = of('ahead'), next = epochsOf(of('ahead', 'running'));
     const pays = list.filter((r) => r.pay).map((r) => r.s), once = batch(pays);
+    if (!sale) typed = false; /* всё открыто: следующей награде предложим скидку, с которой открыли эти */
     App.big('mBig', gnk(sum(own(), (s) => s.proceeds)));
     text('mUnder', 'получено от продаж');
     $('mRows').replaceChildren(...[
-      ready.length && row('Ждут открытия', vgnk(sum(ready, unsold))),
+      later.length && row('Ещё ждут открытия', vgnk(sum(later, unsold))),
       selling.length && row('В продаже', vgnk(sum(selling, unsold))),
       pays.length && row('Можно забрать', gnk(money(pays))),
       ahead.length && row('Впереди', put(C.plural(ahead.length, '{n} награда', '{n} награды', '{n} наград'), { n: ahead.length })),
       of('arriving').length ? row('Следующая награда', 'ждёт вашу ноду') : next.length && row('Следующая награда', App.day(until(Math.min(...next)))),
+      sale && row('Комиссия сети', '≈\u00a0' + App.fee(sale.fee)),
     ].filter(Boolean));
     drawOther([], []);
     /* Главная кнопка - самое срочное. Забирать срочно, только если комиссия меньше 2 %: непроданное никуда не денется. */
     const collect = once.length && { text: put('Забрать {sum}', { sum: gnk(money(once)) }), on: () => take(pays, 'mSay') };
     const soon = collect && money(once) > 50n * M.about('withdraw', once.length, cfg), future = lit.filter((e) => e > S.epoch.epoch);
     const can = [
-      ready.length && { text: 'Открыть продажу', on: () => openSale(ready.slice(0, fits('open', OPEN)), 'mSay') },
+      sale && { text: sale.hint || 'Открыть продажу', ok: sale.ok && !sale.hint, on: () => openSale(now, () => sale.x, typed, 'mSay') },
       soon && collect,
-      future.length < AHEAD && { text: 'Выставить ещё', on: () => turn(true) },
+      future.length < AHEAD && { text: 'Добавить эпохи', on: () => turn(true) },
       !soon && collect,
     ].filter(Boolean);
-    if (!can.length) can.push({ text: 'Все 40 эпох уже выставлены', ok: false });
+    if (!can.length) can.push({ text: 'Все 40 эпох уже подключены', ok: false });
     if (all.some((e) => e > S.epoch.epoch)) can.push({ text: 'Отключить рынок', on: disconnect });
     buttons(can);
+    return !!sale;
   }
 
   function drawTable(list) {
     const now = list.filter((r) => r.rank < OLD), few = (now.length ? now : list).slice(0, SHOWN);
-    if (edit) { edit.input.readOnly = S.busy; edit.go.disabled = S.busy || !S.checked; }
+    if (edit) { edit.input.readOnly = S.busy; edit.go.disabled = !filled() || S.busy || !S.checked; }
     wide('mWide', list.length > 0); show('mAll', list.length > few.length);
     App.table('mTable', COLUMNS, whole ? list : few, 'Загружаю…');
     text('mAll', whole ? 'Свернуть' : put('Показать все {n}', { n: list.reduce((n, r) => n + r.slots.length, 0) }));
@@ -463,23 +503,25 @@
 
   function draw() {
     findBoxes();
+    if (edit && edit.sale && own().some((s) => s.id === edit.id && s.opened != null)) edit = null; /* открыли в другой вкладке */
     const list = group(), live = list.some((r) => r.rank < OLD), form = open || !live, named = S.me && S.me.recipients;
     learn(list.filter((r) => r.state === 'ready').map((r) => r.s));
-    /* Светятся эпохи, чья награда придёт в ящик рынка. Назначение есть, а ящика нет - награда пропадёт: такая эпоха не светится, и «Выставить
-     * награды» создаст ей ящик. all - вместе с эпохами, которые ещё идут на прежний рынок: выставить их заново можно, поэтому в lit их нет. */
+    /* Светятся эпохи, чья награда придёт в ящик рынка. Назначение есть, а ящика нет - награда пропадёт: такая эпоха не светится, и «Подключить
+     * рынок» создаст ей ящик. all - вместе с эпохами, которые ещё идут на прежний рынок: подключить их к нынешнему можно, поэтому в lit их нет. */
     const lit = boxes && named ? epochsOf(own().filter((s) => !s.old && boxes[s.epoch] && named[s.epoch] === boxes[s.epoch])) : [];
     const all = [...lit, ...boxes && named ? epochsOf(own().filter((s) => s.old && boxes[s.epoch] && named[s.epoch] === s.vault)) : []];
-    App.sun('mSun', Array.from({ length: AHEAD }, (_, i) => !!S.epoch && all.includes(S.epoch.epoch + 1 + i)));
-    text('mEnd', !boxes || !named ? '' : all.length ? put('Рынок подключён до {day}', { day: App.day(until(Math.max(...all))) }) : 'Рынок не подключён');
     const why = form ? trouble() : '';
-    show('mAsk', form); text('mWhy', why); show('mWhy', !!why);
-    if (form) drawForm(live); else drawHave(list, lit, all);
+    show('mAskCount', form); text('mWhy', why); show('mWhy', !!why);
+    const soon = form ? drawForm(live) : [], sale = !form && drawHave(list, lit, all), lights = [...all, ...soon];
+    show('mAskRate', sale); show('mAskGets', sale); show('mAsk', form || sale); $('mForm').dataset.now = form ? 'join' : sale ? 'sale' : 'have';
+    App.sun('mSun', Array.from({ length: AHEAD }, (_, i) => !!S.epoch && lights.includes(S.epoch.epoch + 1 + i)));
+    text('mEnd', soon.length ? put('Рынок будет подключён до {day}', { day: App.day(until(Math.max(...lights))) }) : !boxes || !named ? '' : all.length ? put('Рынок подключён до {day}', { day: App.day(until(Math.max(...all))) }) : 'Рынок не подключён');
     drawTable(list); drawWants();
   }
 
   /* К новым числам старая команда для терминала и старое сообщение не подходят. */
   function changed() { sure = null; if (!S.busy) App.say('mSay', ''); App.draw(); }
-  const rate = App.percent('mRate', { value: 10, max: 50, change: changed }), count = App.pick('mCount', [1, AHEAD], { value: 7, label: 'Своё число эпох', change: changed });
+  const rate = App.percent('mRate', { value: USUAL, max: MOST, change: () => { typed = true; changed(); } }), count = App.pick('mCount', [1, AHEAD], { value: 7, label: 'Своё число эпох', change: changed });
   $('mForm').onsubmit = (e) => { e.preventDefault(); if (jobs[0]) jobs[0].on(); };
   ['mTwo', 'mThree', 'mFour'].forEach((id, i) => { $(id).onclick = () => jobs[i + 1].on(); });
   $('mAll').onclick = () => { whole = !whole; App.draw(); if (!whole) $('mWide').scrollIntoView(); };
@@ -490,7 +532,7 @@
   }
 
   App.role('miner', { draw, reset() {
-    open = !!chosen; whole = false; // «Выбрать» нажали до подключения кошелька: форма с этой скидкой остаётся на экране
+    open = whole = typed = false;
     allowed = {}; edit = sure = null; dues.clear();
     /* Сообщение и команда были про прежний счёт. А об отправленной транзакции говорим, пока её исход неизвестен. */
     if (!S.busy) ['mSay', 'mListSay'].forEach((id) => App.say(id, ''));

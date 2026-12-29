@@ -13,11 +13,11 @@ var VestCore = (function () {
   const REPLACED = 'Вместо этой транзакции прошла другая с того же адреса. Проверьте суммы и решите заново';
   const REASONS = [
     /* ответы рынка: его error.rs целиком, кроме invalid config - он бывает только при создании рынка */
-    [/only the miner of this slot/, 'Это может сделать только майнер, который выставил эту награду'],
-    [/no epochs given or too many/, 'За один раз можно выставить от 1 до 40 эпох'],
+    [/only the miner of this slot/, 'Это может сделать только майнер, чья это награда'],
+    [/no epochs given or too many/, 'За один раз можно подключить от 1 до 40 эпох'],
     [/epoch \d+ has already started|is not in the future/, 'Только что началась новая эпоха. Нажмите ещё раз'],
-    [/is too far ahead|max lookahead/, 'Выставить можно награды не дальше чем на 40 эпох вперёд'],
-    [/slot for epoch \d+ already exists/, 'Награда этой эпохи уже выставлена'],
+    [/is too far ahead|max lookahead/, 'Подключить можно не дальше чем на 40 эпох вперёд'],
+    [/slot for epoch \d+ already exists/, 'Эта эпоха уже подключена'],
     [/ppm per epoch is above the maximum/, 'Рынок не разрешает такую большую скидку'],
     [/has not arrived in the vault yet/, 'Награда ещё не пришла в ящик'],
     [/epoch \d+ has not ended yet/, 'Эпоха ещё не кончилась, её награды в ящике нет'],
@@ -233,13 +233,13 @@ var VestCore = (function () {
   }
 
   /* Что было на экране в прошлый раз: показываем сразу, пока грузится новое. id - рынок, версия, адрес: чужие данные не годятся. */
-  function memo(name, id) {
-    const key = 'vest-seen-' + name, DAY = 864e5;
+  function memo(name, id, life = 1) {
+    const key = 'vest-seen-' + name, DAY = 864e5; /* life - сколько дней помнить */
     return {
       get() {
         try {
           const x = JSON.parse(localStorage.getItem(key), (k, v) => v && typeof v === 'object' && typeof v.$n === 'string' ? BigInt(v.$n) : v);
-          return x && x.id === id && Date.now() - x.at < DAY ? x.data : null;
+          return x && x.id === id && Date.now() - x.at < life * DAY ? x.data : null;
         } catch { return null; }
       },
       set(data) {
@@ -390,7 +390,7 @@ var VestCore = (function () {
       cfg.epochHours = epochHours * Number(epoch.epoch_length) / cfg.epochBlocks;
     }
     /* Порция приходит раньше, чем меняется номер эпохи: на этот промежуток указывает window. Сроки - epoch_context.go в коде сети Gonka.
-     * Узел может отставать, поэтому из двух ответов берём больший номер: по нему цена не ниже, и начатую эпоху майнер не выставит. */
+     * Узел может отставать, поэтому из двух ответов берём больший номер: по нему цена не ниже, и начатую эпоху майнер не подключит. */
     async function epochInfo() {
       catchUp();
       const [now, info] = await Promise.all([api(INFERENCE + 'get_current_epoch'), api(INFERENCE + 'epoch_info')]);

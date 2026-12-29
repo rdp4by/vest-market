@@ -62,7 +62,7 @@
  *      App.call(msg, slot)                  вызов рынка от имени подключённого адреса. slot - чей рынок (в msg его номер slot.no), без него - нынешний
  *      VestCore.recipients(S.key.address, [{ epoch: 503, recipient: ящик }])   назначение получателей, '' - убрать
  *      App.connect()                        окно подключения       App.load(true)  перечитать данные, true - даже если запрос уже идёт
- *      App.schedule(vault)                  порции ящика по эпохам, BigInt[]; null - ещё идут, придут - каркас сам позовёт draw
+ *      App.schedule(vault, ask)             порции ящика по эпохам, BigInt[]; null - ещё идут, придут - каркас сам позовёт draw. ask: false - не спрашивать, если их ещё нет
  *
  * 5. ЧАСТИ СТРАНИЦЫ.
  *      App.table('bOffers', [                                  // <div id="bOffers"></div>; на телефоне - карточки «название: значение»
@@ -305,10 +305,11 @@ var App = (function () {
   }
   /* Порции ящика меняются раз в эпоху: когда приходит порция, незадолго до смены её номера (S.epoch.window). */
   const portions = new Map();
-  function schedule(vault) {
+  function schedule(vault, ask = true) {
     if (!S.epoch) return null;
     const key = [vault, S.epoch.epoch, S.epoch.window].join();
     if (!portions.has(key)) {
+      if (!ask) return null;
       portions.set(key, null);
       net.schedule(vault).then((list) => { portions.set(key, list); draw(); }, () => { setTimeout(() => { portions.delete(key); draw(); }, 5000); });
     }
@@ -377,8 +378,10 @@ var App = (function () {
   async function act(o) {
     if (!S.key) { connect(o.where); return; }
     if (!ready()) return;
-    const key = S.key, old = sent.get();
+    const key = S.key, old = sent.get(), from = document.activeElement;
     if (old && !old.lost) { follow(old); return; }
+    /* команда на странице одна: номер счёта у них общий, и прошла бы только первая */
+    for (const x of document.querySelectorAll('.cmd')) say(x.previousElementSibling.id, '');
     /* счёт могли сменить и в кошельке, и пока собираем сообщения */
     const OTHER = 'В кошельке выбран другой счёт. Проверьте и нажмите ещё раз', moved = () => !S.key || S.key.address !== key.address, same = () => { if (moved()) throw C.oops(OTHER); };
     let rec = null, answered = false;
@@ -388,10 +391,10 @@ var App = (function () {
       const msgs = await o.make(), after = () => o.after && o.after(msgs), buying = await inspect(key.address, msgs);
       const deal = { where: o.where, text: o.what(msgs), done: typeof o.done === 'function' ? o.done(msgs) : o.done };
       same();
-      /* Выставить награду можно, пока её эпоха не началась: опоздавшая подпись только сожгла бы комиссию, 7 GNK за 40 эпох */
+      /* Подключить эпоху можно, пока она не началась: опоздавшая подпись только сожгла бы комиссию, 7 GNK за 40 эпох */
       const named = msgs.flatMap((m) => m.kind === 'recipients' ? m.entries.map((x) => x.epoch) : m.msg.create_slots?.epochs || []), turn = Math.min(...named) <= began.epoch + 1 ? began.turn - 1 : Infinity;
       const until = Math.min(began.height + BLOCKS, turn, buying ? began.portion - 1 : Infinity);
-      if (!key.pubkey) { await offer(deal, msgs, began.height, until, after); return; }
+      if (!key.pubkey) { await offer(deal, msgs, began.height, until, after, from); return; }
       const sign = async (doc) => {
         /* Подписывать могли минуты: проба ещё раз. Рынок теперь откажет - не отправляем, и комиссия цела. */
         const signed = await W.sign(doc); answered = true;
@@ -408,7 +411,7 @@ var App = (function () {
         return signed;
       };
       const tx = await net.send(key, msgs, sign, (step, x) => {
-        if (step === 'wait') sent.set(rec = { ...x, ...deal });
+        if (step === 'wait') { sent.set(rec = { ...x, ...deal }); if (o.sent) o.sent(); }
         tell(o.where, step === 'sign' ? SIGN[key.wallet] + ' ' + deal.text + '. Комиссия сети ' + fee(x) : STEPS[step]);
       }, until);
       settle(rec, {});
@@ -494,14 +497,16 @@ var App = (function () {
     if (!/^[\x20-\x7e\n]+$/.test(all)) throw C.oops('Страница собрала неверную команду');
     return all;
   }
-  /* Ключ не здесь: вместо подписи - команда. */
-  async function offer(deal, msgs, height, until, after) {
-    const { where } = deal, e = { ...await net.estimate(S.key, msgs), until }, all = command(msgs, e);
-    const box = el('div', { class: 'cmd' }, el('pre', { tabindex: '0' }, all), el('button', { type: 'button', class: 'pill dark', onclick: (x) => copy(all, x.target) }, 'Скопировать'));
+  /* Ключ не здесь: вместо подписи - команда. Она встаёт на место полей и кнопок, «Назад» их возвращает; у таблицы - над ней. from - нажатая кнопка */
+  async function offer(deal, msgs, height, until, after, from) {
+    const { where } = deal, home = $(where).parentNode, tall = home.getBoundingClientRect().height, e = { ...await net.estimate(S.key, msgs), until }, all = command(msgs, e);
+    const back = () => { tell(where, ''); (from.offsetParent ? from : home.querySelector('.go'))?.focus({ preventScroll: true }); };
+    const box = el('div', { class: 'cmd' }, el('pre', { tabindex: '0' }, all), el('button', { type: 'button', class: 'pill dark', onclick: (x) => copy(all, x.target) }, 'Скопировать'), el('button', { type: 'button', class: 'alt', onclick: back }, 'Назад'));
     const left = Math.floor((until - height) * cfg.epochHours * 60 / S.epoch.len); // до порции или новой эпохи бывает меньше 5 минут
     tell(where, 'Вставьте в терминал, где лежит ключ: ' + deal.text + '. Комиссия сети ' + fee(e.fee) + (left < 1 ? '. Команда действует меньше минуты'
       : put(C.plural(left, '. Команда действует {n} минуту', '. Команда действует {n} минуты', '. Команда действует {n} минут'), { n: left })));
-    $(where).after(box); box.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+    home.style.setProperty('--was', tall + 'px'); $(where).after(box); box.children[1].focus({ preventScroll: true });
+    (home.closest('.sheet') ? home : box).scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
     notice(box, deal, msgs, e, after);
   }
   /* Команду выполнили - это видно по номеру счёта. Чужую транзакцию с тем же номером за свою не выдаём: просто убираем команду, она уже не пройдёт.

@@ -10,7 +10,7 @@
   "годовых после комиссий": ["APR after fees", "扣费后年化收益"],
   "Я покупатель": ["I’m a buyer", "我是买家"],
   "Как это работает": ["How it works", "运作方式"],
-  "Майнер выставляет награду заранее": ["A miner lists a reward in advance", "矿工提前\u200b挂出奖励"],
+  "Майнер подключает рынок заранее": ["A miner connects the market in advance", "矿工提前\u200b接入市场"],
   "Продать можно только будущие награды. Они придут не на кошелёк, а в отдельный ящик в сети Gonka. Ключа от ящика нет ни у кого.": ["Only future rewards can be sold. They will go not to the wallet but to a separate vault on Gonka. Nobody holds a key to the vault.", "只能出售以后的奖励。奖励不会进入钱包，而是进入 Gonka 链上的独立金库。任何人都没有金库的钥匙。"],
   "Покупатель платит майнеру сразу": ["The buyer pays the miner at once", "买家立即\u200b付款给矿工"],
   "Сколько вы отдадите, известно до подписи. GNK приходят майнеру в той же транзакции.": ["How much you pay is known before you sign. The miner gets the GNK in the same transaction.", "签名之前就知道要付多少。矿工在同一笔交易中收到 GNK。"],
