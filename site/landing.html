@@ -10,57 +10,51 @@
 p{text-wrap:pretty}
 /* ---------- первый экран: два поля, знак на шве, под ними три шага ---------- */
 /* Картинки шагов стоят на тех же полях, это один плакат; слова - сразу под ним. --art - высота полосы с картинками. Размеры здесь и ниже такие,
- * чтобы в окно входило больше: в большом помещаются и плакат, и шаги, и числа рынка */
-@media (min-width:821px){:root{--h2:clamp(34px,.8*var(--u) + 24px,44px);--h3:clamp(24px,.3*var(--u) + 21px,28px);--fig:clamp(42px,1.2*var(--u) + 26px,56px)}}
+ * чтобы в окно входило больше: в большом помещаются и плакат, и шаги, и числа рынка. Вид один на любой ширине: на узкой и на телефоне всё то же, только мельче */
+:root{--h2:clamp(34px,.8*var(--u) + 24px,44px);--h3:clamp(24px,.3*var(--u) + 21px,28px);--fig:clamp(42px,1.2*var(--u) + 26px,56px)}
 /* Страница не короче окна, и пустота на любом экране поделена поровну. Ряды у всего плаката общие: заголовок, абзац, цифра, рисунки (два ряда), слова под
  * ними; лишняя высота делится на равные доли: по одной над заголовком, под абзацем и под цифрой, две - рисункам, две - над разделом рынка и под ним */
-.first{--art:clamp(108px,13svh,148px);--gap:clamp(10px,1.4svh,16px)}
-.hero{position:relative;overflow:hidden}
-@media (min-width:821px){
-  body{display:flex;flex-direction:column;min-height:100svh}
-  .first{flex:5 0 auto;display:grid;grid-template-rows:[top] repeat(3,auto) [art] repeat(2,minmax(calc(var(--art)/2),auto)) [words] max-content [end]}
-  .first:has(.stat:is(.wait,[hidden])){flex-grow:4;grid-template-rows:[top] repeat(2,auto) [art] repeat(2,minmax(calc(var(--art)/2),auto)) [words] max-content [end]}
-  .hero{grid-area:top/1/words/2;display:grid;grid-template:subgrid/1fr 1fr}
-  .side{grid-row:1/-1;display:grid;grid-template-rows:subgrid;place-items:start}
-  .side .h1{align-self:end}.foot>*{margin:var(--gap) 0}.stat{margin-top:0}
-  .how{grid-area:art/1/end/2;grid-template-rows:subgrid}.step{grid-row:1/-1;display:grid;grid-template-rows:subgrid}
-  .step .art{grid-row:art/words}.step .txt{grid-row:words/end}
-  main{flex:2 0 auto;display:flex;flex-direction:column}main:has(#market[hidden]){flex-grow:0}
-  .market{flex:1 0 auto;display:grid;align-content:center}
-}
+.first{--art:clamp(108px,13svh,148px);--gap:clamp(10px,1.4svh,16px);--h1:clamp(56px,min(5.2*var(--u),12svh),92px)}
+body{display:flex;flex-direction:column;min-height:100svh}
+.first{flex:5 0 auto;display:grid;grid-template-rows:[top] repeat(3,auto) [art] repeat(2,minmax(calc(var(--art)/2),auto)) [words] max-content [end]}
+.first:has(.stat:is(.wait,[hidden])){flex-grow:4;grid-template-rows:[top] repeat(2,auto) [art] repeat(2,minmax(calc(var(--art)/2),auto)) [words] max-content [end]}
+.hero{position:relative;overflow:hidden;grid-area:top/1/words/2;display:grid;grid-template:subgrid/repeat(2,minmax(0,1fr))}
+.side{grid-row:1/-1;display:grid;grid-template-rows:subgrid;place-items:start}
+.side .h1{align-self:end}.foot>*{margin:var(--gap) 0}.stat{margin-top:0}
+.how{grid-area:art/1/end/2;grid-template-rows:subgrid}.step{grid-row:1/-1;display:grid;grid-template-rows:subgrid}
+.step .art{grid-row:art/words}.step .txt{grid-row:words/end}
+main{flex:2 0 auto;display:flex;flex-direction:column}main:has(#market[hidden]){flex-grow:0}
+.market{flex:1 0 auto;display:grid;align-content:center}
 .top{position:absolute;inset:0 0 auto;z-index:3;display:flex;justify-content:space-between;align-items:center;padding:20px var(--edge);--tool:var(--paper)}
 .top .brand{color:var(--later)}
 .top>nav{display:flex;align-items:center;gap:8px;color:var(--paper);--focus:var(--now)}
 .top .brand{--focus:var(--later)}
 .side{position:relative;padding:clamp(78px,7.7svh,88px) var(--edge) 0}
-.side .h1{display:block;font:800 clamp(56px,min(5.2*var(--u),12svh),92px)/.96 var(--display);text-transform:uppercase;letter-spacing:-.01em}
-.later.side{justify-items:end;text-align:right}
-@media (min-width:821px){.now.side{padding-right:0}.later.side{padding-left:0}}
+.side .h1{display:block;font:800 var(--h1)/.96 var(--display);text-transform:uppercase;letter-spacing:-.01em}
+.now.side{padding-right:0}.later.side{justify-items:end;padding-left:0;text-align:right}
 .foot{display:contents}
 .foot p{max-width:min(22em,30*var(--u));text-wrap:balance;font-size:clamp(18px,.3*var(--u) + 14px,21px);line-height:1.4}
 .stat b{display:block;font:800 clamp(44px,min(3.5*var(--u),5.6svh),64px)/.9 var(--display);white-space:nowrap}
 .stat b small{font-size:.46em}.stat{font-size:clamp(16px,.8*var(--u),18px)}
 .stat.wait{display:none}
 .hero .emblem{position:absolute;grid-row:auto/art;left:0;top:calc(50% + 4px);height:min(100% - 48px,24*var(--u));width:auto;transform:translate(-50%,-50%)} /* половина высоты полей без рисунков */
-@media (min-width:821px){.hero .emblem{overflow:visible}.hero .emblem .halo{display:block}.side .h1,.foot>*{position:relative;z-index:1}}
+.hero .emblem{overflow:visible}.hero .emblem .halo{display:block}.side .h1,.foot>*{position:relative;z-index:1}
 /* Движение только под курсором. Картинки продолжают с того места, где остановились. */
 .hero .emblem .rays line{transition:stroke .5s}
 .hero .emblem:hover .rays line{animation:wave 3.2s ease-in-out infinite;animation-delay:calc(var(--i)*11ms)}
 @keyframes wave{0%,45%,100%{stroke:var(--ray)}16%{stroke:var(--now)}}
 /* ---------- как это работает ---------- */
 /* столбцы стоят через равные промежутки, крайние шире на поле. Рисунок и слова под ним - посередине столбца */
-.how{position:relative;z-index:1;display:grid;--third:calc((100% - 2*var(--edge))/3);grid-template-columns:calc(var(--edge) + var(--third)) var(--third) 1fr}
-.step .art{position:relative;display:grid;place-items:center}
-.step .art svg{transition:transform .25s cubic-bezier(.2,.7,.2,1)}
-@media (min-width:821px){.step .art svg{position:absolute;inset:0;margin:auto;height:min(100%,max(240px,17svh));max-width:100%}.step:is(:first-child,:last-child) .art svg{max-width:calc(100% - var(--edge))}.step:first-child .art svg{left:var(--edge)}.step:last-child .art svg{right:var(--edge)}}
-@media (min-width:821px){.step .art{background:none}} /* поля плаката видны насквозь, лучи и круги идут под картинками */
+.how{position:relative;z-index:1;display:grid;--third:calc((100% - 2*var(--edge))/3);grid-template-columns:calc(var(--edge) + var(--third)) var(--third) minmax(0,1fr)}
+.step .art{position:relative;background:none} /* поля плаката видны насквозь, лучи и круги идут под картинками */
+.step .art svg{position:absolute;inset:0;margin:auto;height:min(100%,max(240px,17svh));max-width:100%;transition:transform .25s cubic-bezier(.2,.7,.2,1)}
+.step:is(:first-child,:last-child) .art svg{max-width:calc(100% - var(--edge))}.step:first-child .art svg{left:var(--edge)}.step:last-child .art svg{right:var(--edge)}
 a.art:hover svg{transform:scale(1.04)}a.art{outline-offset:-8px}
-.step .txt{padding:clamp(14px,1.7svh,20px) 0;display:grid;gap:5px;align-content:start;background:var(--bg)}
-.step:first-child>*{padding-left:var(--edge)}.step:last-child>*{padding-right:var(--edge)}
-@media (min-width:821px){.step .txt{padding-inline:12px;text-align:center}.step:first-child .txt{padding-left:calc(var(--edge) + 12px)}.step:last-child .txt{padding-right:calc(var(--edge) + 12px)}}
+.step{--in:12px}
+.step .txt{padding:clamp(14px,1.7svh,20px) var(--in);display:grid;gap:5px;align-content:start;background:var(--bg);text-align:center}
+.step:first-child .txt{padding-left:calc(var(--edge) + var(--in))}.step:last-child .txt{padding-right:calc(var(--edge) + var(--in))}
 .step h3{font-size:clamp(22px,1.2*var(--u),27px)}.step p{font-size:clamp(16px,.2*var(--u) + 13px,17.5px);line-height:1.4;text-wrap:balance}
 .a{fill:var(--later)}.b{fill:var(--now)}.ar{stroke:var(--later);stroke-width:4}
-.split{background:linear-gradient(90deg,var(--now) 50%,var(--later) 50%)}
 .rays2{stroke:var(--later);stroke-width:2.6}.solid2{fill:var(--ray)}
 .arrow{fill:none;stroke:url(#two);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
 .pr{stroke:var(--ray);stroke-width:1.8}
@@ -73,6 +67,12 @@ a.art:hover svg{transform:scale(1.04)}a.art{outline-offset:-8px}
 .flow{stroke-dasharray:14 12;animation:flow 1.6s linear infinite paused}
 .art:hover *{animation-play-state:running}
 @keyframes flow{to{stroke-dashoffset:-52}}
+/* Браузеры до 2023 года не знают subgrid: общих рядов нет, под рисунки отведена полоса, остальное стоит так же */
+@supports not (grid-template-rows:subgrid){
+  .first{grid-template-rows:[top] auto [art] var(--art) [words] max-content [end]!important}
+  .hero{grid-template-columns:repeat(2,minmax(0,1fr))}.side{align-content:start;padding-bottom:var(--art)}.hero .emblem{grid-row:auto;top:calc(50% - var(--art)/2);height:min(100% - var(--art) - 48px,24*var(--u))}
+  .step{grid-template-rows:var(--art) auto}.step .art{grid-row:1}.step .txt{grid-row:2}
+}
 /* ---------- сейчас на рынке ---------- */
 main h2{font-size:var(--h2)}
 .market{padding:clamp(10px,1.4svh,16px) 0 clamp(30px,3.6svh,44px)}
@@ -89,7 +89,7 @@ table{width:100%;border-collapse:collapse}
 th{padding:10px 24px 10px 0;text-align:left;font-weight:600;font-size:16px}
 td{padding:0 24px 0 0;border-top:1px solid var(--line);height:48px;font:800 var(--cell)/1 var(--display);white-space:nowrap}
 tr>:last-child{padding-right:0;text-align:right}
-td small{font-size:.66em}
+td small{font-size:.66em}th small{display:none}
 .trades td{word-spacing:.12em}.trades td a{word-spacing:0}
 td a{display:inline-flex;align-items:center;min-height:44px;font:600 18px/1.3 var(--text);text-underline-offset:5px;text-decoration-thickness:1px}
 /* на компьютере числа и последние покупки стоят рядом, одной высоты; покупок ещё нет - числа в ряд */
@@ -104,49 +104,42 @@ td a{display:inline-flex;align-items:center;min-height:44px;font:600 18px/1.3 va
 /* ---------- входы ---------- */
 .enter{display:grid;grid-template-columns:1fr 1fr}
 .enter a{display:flex;align-items:center;justify-content:space-between;gap:16px;outline-offset:-8px;padding:22px var(--edge);font:800 var(--h2)/.9 var(--display);text-transform:uppercase;text-decoration:none}
-@media (min-width:821px) and (max-width:1100px){.enter a:nth-child(odd){padding-right:30px}.enter a:nth-child(even){padding-left:30px}}
+@media (max-width:1100px){.enter a:nth-child(odd){padding-right:min(30px,2.6*var(--u))}.enter a:nth-child(even){padding-left:min(30px,2.6*var(--u))}}
 @media (min-width:1101px){.enter{--link:calc((100% - 2*var(--edge))/4);grid-template-columns:calc(var(--edge) + var(--link)) repeat(2,var(--link)) 1fr}.enter a{gap:10px;padding:18px clamp(20px,2*var(--u),28px)}.enter a:first-child{padding-left:var(--edge)}.enter a:last-child{padding-right:var(--edge)}}
 .enter .buy{background:var(--ray);color:var(--later);--focus:var(--later)}
 .enter .rest{background:#57395f;color:var(--paper)}
 .enter svg{width:.7em;height:.7em;flex:none;transition:transform .2s}
 .enter a:hover svg{transform:translateX(10px)}.enter a[target]:hover svg{transform:translate(6px,-6px)}
 .enter path{fill:none;stroke:currentColor;stroke-width:4}
+/* ---------- узкое окно ---------- */
 @media (max-width:820px){
-  .top{--tool:var(--later)}
-  .top>nav{gap:4px;color:var(--later);--focus:var(--later)}
-  .top .brand span{font-size:22px}
-  .side{display:flex;flex-direction:column;gap:20px;padding:92px 20px 0}
-  .side .h1{font-size:clamp(64px,21*var(--u),104px)}
-  .now.side{padding-bottom:min(44*var(--u),190px)}
-  .later.side{padding:min(48*var(--u),206px) 20px 48px;align-items:flex-start;text-align:left}
-  .foot{display:grid;gap:18px;width:100%}.stat b{font-size:50px}
-  .foot p{max-width:none;font-size:20px}
-  .hero .emblem{position:absolute;left:50%;top:0;width:min(84*var(--u),360px);height:auto;transform:translate(-50%,-50%) rotate(90deg)}
-  .how{grid-template-columns:1fr}
-  .step .art{aspect-ratio:21/16}.step .art svg{width:min(78%,400px);height:auto}
-  .step>*,.step:nth-child(n)>*{padding:0}.step .txt,.step:nth-child(n) .txt{padding:24px 20px 44px;gap:12px}
-  .step h3{font-size:var(--h3)}.step p{font-size:inherit}
-  .market{padding:0 0 48px}.market h2{padding-bottom:22px}.trades{padding-top:32px}
-  .tiles{grid-template-columns:1fr;gap:0;padding:0}.tiles div{border-radius:0}
-  .tiles div,.tiles div:first-child{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:20px}
-  .tiles div,.tiles div:first-child{padding:16px 20px}.tiles b{margin:0}.tiles.long b{font-size:38px}.tiles.huge b{font-size:30px}
-  .enter{grid-template-columns:1fr}
-  .enter a{padding:24px 20px}
+  :root{--edge:clamp(12px,4*var(--u),33px);--h2:calc(1.1*var(--u) + 25px);--h3:calc(.6*var(--u) + 19px);--fig:calc(3.7*var(--u) + 12px)}
+  .first{--art:clamp(76px,23*var(--u),108px);--h1:min(56px,8*var(--u))}
+  .top{padding:calc(2.6*var(--u) - 1.3px) var(--edge)}.top>nav{gap:2px}
+  .top .brand{gap:min(10px,2*var(--u));font-size:min(28px,5.5*var(--u))}.top .mark{width:min(34px,8.4*var(--u));height:auto}
+  .side{padding-top:calc(3.8*var(--u) + 48px)}
+  .foot p{max-width:calc(25*var(--u));font-size:min(18px,.87*var(--u) + 11.2px)}
+  .stat{font-size:min(16px,var(--u) + 9.6px)}.stat b{font-size:min(46px,5*var(--u) + 14px)}
+  .step{--in:max(2px,min(12px,3*var(--u) - 9.4px))}
+  .step h3{font-size:min(22px,2*var(--u) + 11px)}.step p{font-size:min(16px,3.3*var(--u) + 1.2px)}
+  .market h2{padding-bottom:12px}.tiles{gap:min(10px,1.5*var(--u))}.tiles div{padding:12px min(18px,2.4*var(--u));font-size:min(18px,.9*var(--u) + 10.5px);text-wrap:balance}
+  .trades{padding-top:24px}:is(th,td){padding-right:14px}
 }
-/* таблица на узком экране - карточки: две крупные суммы, под ними остальное */
-@media (max-width:700px){
-  table,tbody{display:block}thead{display:none}
-  tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:14px 0 6px;border-top:1px solid var(--line)}
-  td,tr>:last-child{height:auto;padding:0;border:0;font:600 16px/1.4 var(--text);text-align:left}
-  td.big{flex:1 1 calc(50% - 16px);font:800 var(--cell)/1 var(--display)}
-  td.big::before{content:attr(data-t);display:block;font:400 15px/1.5 var(--text)}
-  td.off{text-transform:lowercase}td.off::before{content:attr(data-t) " "}
-  td.when,td.epoch,td.off{order:1}td.when{flex:1 0 auto}
-  td a{font-size:16px}
+@media (max-width:700px){.trades.long td a{width:min-content;white-space:normal;line-height:1.25}}
+/* телефон: знак рядом с заголовками, абзацы под ним во всю половину; единицы стоят под числами, дата - в две строки */
+@media (max-width:600px){
+  .hero .emblem{grid-row:1/2;top:auto;bottom:calc(.96*var(--h1));height:calc(22*var(--u));transform:translate(-50%,50%)}
+  .halo :is(path,line):nth-child(even){display:none} /* знак меньше, поэтому и круги с лучами реже: под мелкими словами не рябит */
+  .foot p{max-width:calc(50*var(--u) - var(--edge) - 6px);margin-top:calc(var(--gap) + 1.8*var(--u))}.step p{text-wrap:pretty}
+  .tiles{grid-template-rows:auto auto}.tiles div{grid-row:span 2;display:grid;grid-template-rows:subgrid;line-height:1.25;row-gap:8px}
+  .tiles b,.tiles.long b{margin:0;font-size:var(--fig)}.tiles.huge b{font-size:calc(var(--fig)*.84)}.tiles small{display:block;margin-top:4px;font-size:14px}
+  .trades{--cell:min(20px,3*var(--u) + 8.5px)}.trades.long td{font-size:calc(var(--cell)*.84)}:is(th,td){padding-right:min(8px,3*var(--u) - 4px)}td.epoch{font-size:calc(var(--cell)*.86)!important}
+  th{padding-bottom:6px;font-size:min(13px,2.2*var(--u) + 4.8px);line-height:1.2;vertical-align:bottom}th small{display:block;font:800 13px/1 var(--display)}td small{display:none}
+  .trades td a{width:min-content;white-space:normal;word-break:keep-all;font-size:min(15px,1.5*var(--u) + 8.2px);line-height:1.25}
+  .enter a{gap:8px;padding-block:20px;font-size:min(var(--h2),6.3*var(--u))}
 }
-@media (max-width:360px){.top{padding:14px 12px}.top>nav{gap:0}.tiles b{font-size:40px}.tiles.long b{font-size:33px}.tiles.huge b{font-size:26px}}
-@media (min-width:701px){:lang(zh) td.epoch{font-size:calc(var(--cell)*.86)}}
-@media (min-width:1101px){.side .h1 br{display:none}:lang(zh) .side .h1{font-size:clamp(46px,min(4.3*var(--u),10svh),74px)}} /* заголовок в одну строку: рядом со знаком ему хватает места */
+:lang(zh) td.epoch{font-size:calc(var(--cell)*.86)}
+@media (min-width:1101px){.side .h1 br{display:none}:lang(zh) .first{--h1:clamp(46px,min(4.3*var(--u),10svh),74px)}} /* заголовок в одну строку: рядом со знаком ему хватает места */
 @media (min-width:821px) and (max-width:1100px){.stat b{font-size:46px}.foot p{max-width:calc(25*var(--u));font-size:18px}}
 </style>
 </head>
@@ -173,7 +166,7 @@ td a{display:inline-flex;align-items:center;min-height:44px;font:600 18px/1.3 va
 </header>
 <section class="how" aria-label="Как это работает">
   <div class="step"><a class="art now" href="app/#miner" aria-label="Я майнер"><!--art:card--></a><div class="txt"><h3>Майнер подключает рынок заранее</h3><p>Продать можно только будущие награды. Они придут не на кошелёк, а в отдельный ящик в сети Gonka. Ключа от ящика нет ни у кого.</p></div></div>
-  <div class="step"><div class="art split"><!--art:swap--></div><div class="txt"><h3>Покупатель платит майнеру сразу</h3><p>Сколько вы отдадите, известно до подписи. GNK приходят майнеру в той же транзакции.</p></div></div>
+  <div class="step"><div class="art"><!--art:swap--></div><div class="txt"><h3>Покупатель платит майнеру сразу</h3><p>Сколько вы отдадите, известно до подписи. GNK приходят майнеру в той же транзакции.</p></div></div>
   <div class="step"><a class="art later" href="app/#buyer" aria-label="Я покупатель"><!--art:payout--></a><div class="txt"><h3>Награда приходит порциями</h3><p>Каждую эпоху размораживается одна из 180 порций, всего около 174 дней. Забирать можно и один раз, в конце.</p></div></div>
 </section>
 </div>
@@ -187,7 +180,7 @@ td a{display:inline-flex;align-items:center;min-height:44px;font:600 18px/1.3 va
     </div>
     <div class="trades" id="trades" hidden>
       <h3 id="latest">Последние покупки</h3>
-      <table aria-labelledby="latest"><thead><tr><th>Награда</th><th>Куплено</th><th>Заплачено</th><th>Скидка</th><th>Когда</th></tr></thead><tbody id="rows"></tbody></table>
+      <table aria-labelledby="latest"><thead><tr><th>Награда</th><th>Куплено<small>(V)GNK</small></th><th>Заплачено<small>GNK</small></th><th>Скидка</th><th>Когда</th></tr></thead><tbody id="rows"></tbody></table>
     </div>
   </div></section>
 
@@ -236,24 +229,25 @@ td a{display:inline-flex;align-items:center;min-height:44px;font:600 18px/1.3 va
     }
     $('trades').hidden = !(seen.trades || []).length; $('market').classList.toggle('both', !$('trades').hidden);
     $('rows').replaceChildren(...(seen.trades || []).map(row));
+    const wide = (i) => Math.max(0, ...[...$('rows').rows].map((tr) => tr.cells[i].firstChild.length)); $('trades').classList.toggle('long', wide(1) + wide(2) > 16);
   }
   function row(t) {
-    const tr = document.createElement('tr'), cell = (name, text, unit, label) => {
-      const td = tr.insertCell();
-      td.className = name; td.textContent = text;
-      if (label) td.dataset.t = label;
+    const tr = document.createElement('tr'), cell = (text, unit) => {
+      const td = tr.insertCell(); td.textContent = text;
       if (unit) { const small = document.createElement('small'); small.textContent = ' ' + unit; td.append(small); }
       return td;
     };
-    cell('epoch', 'эпоха {n}'.replace('{n}', t.epoch));
-    cell('big', C.formatGnk(t.nominal), '(V)GNK', 'Куплено');
-    cell('big', C.formatGnk(t.price + t.fee + C.UNIT / 200n, 2), 'GNK', 'Заплачено'); // до ближайшей сотой, как в «Истории»: там та же покупка
-    cell('off', percent(M.discount(t.rate, t.n) * 100), '', 'Скидка');
+    cell('эпоха {n}'.replace('{n}', t.epoch)).className = 'epoch';
+    cell(C.formatGnk(t.nominal), '(V)GNK');
+    cell(C.formatGnk(t.price + t.fee + C.UNIT / 200n, 2), 'GNK'); // до ближайшей сотой, как в «Истории»: там та же покупка
+    cell(percent(M.discount(t.rate, t.n) * 100));
     const link = document.createElement('a');
     link.href = CFG.explorer.tx + t.hash;
     link.target = '_blank'; link.rel = 'noopener';
-    link.textContent = C.date(t.time, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: undefined });
-    cell('when', '').append(link);
+    /* на телефоне дата в две строки: день и время */
+    const part = { day: 'numeric', month: 'long', timeZone: undefined }, day = C.date(t.time, part), full = C.date(t.time, { ...part, hour: '2-digit', minute: '2-digit' });
+    link.textContent = [day, full.slice(day.length).replace(/^[,\s]+/, '')].map((x) => x.replace(/ /g, '\u00a0')).join(' ');
+    cell('').append(link);
     return tr;
   }
   const keep = (part) => { seen = { ...seen, ...part }; memo.set(seen); show(); };
