@@ -7,8 +7,8 @@
   ],
   "rpc": "https://node1.gonka.ai:8443/chain-rpc/",
   "market": {
-    "address": "gonka1ntmyzs6ehtz0fytcx5lc2qxgkcn3yvdec5cs6maza2j2dzzsn86sw6r8zv",
-    "codeId": 131,
+    "address": "gonka1ur79p50u4tkx90lnrzsgx9z8c2jja3wslq2s3zxvlevvclgs4yxqnsztq4",
+    "codeId": 132,
     "vaultChecksum": "ed2628fac9d6ba77781a2afb9b81c38111bea1dee31b02ea021240bbf092ef7c",
     "config": {
       "denom": "ngonka",
@@ -22,7 +22,9 @@
       "fee_min": "100000000",
       "interface_fee_max_bps": 290,
       "buy_guards": true,
-      "fixed_term": true
+      "fixed_term": true,
+      "fixed_recipient": true,
+      "partial_payouts": true
     }
   },
   "earlier": [{
@@ -40,6 +42,24 @@
       "fee_bps": 10,
       "fee_min": "100000000",
       "interface_fee_max_bps": 290
+    }
+  }, {
+    "address": "gonka1ntmyzs6ehtz0fytcx5lc2qxgkcn3yvdec5cs6maza2j2dzzsn86sw6r8zv",
+    "codeId": 131,
+    "vaultChecksum": "ed2628fac9d6ba77781a2afb9b81c38111bea1dee31b02ea021240bbf092ef7c",
+    "config": {
+      "denom": "ngonka",
+      "vault_code_id": 128,
+      "vesting_epochs": 180,
+      "keeper_bps": 0,
+      "keeper_cap": "0",
+      "min_payout": "1000000000",
+      "fee_address": "gonka1gnufxhr3gexhlz4pd48ll429rmzr9g38nnfu3v",
+      "fee_bps": 10,
+      "fee_min": "100000000",
+      "interface_fee_max_bps": 290,
+      "buy_guards": true,
+      "fixed_term": true
     }
   }],
   "epochHours": 23.2,
@@ -59,7 +79,7 @@
       "activate": [119700, 0],
       "buy": [223100, 0],
       "claim": [221000, 0],
-      "withdraw_unsold": [208300, 0],
+      "withdraw_unsold": [219800, 0],
       "set_rate": [104700, 0],
       "set_for_sale": [103300, 0],
       "set_delivery": [98200, 0]

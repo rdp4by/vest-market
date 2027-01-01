@@ -260,9 +260,10 @@
 
   /* ---------- покупка ---------- */
   function buy() {
-    const seen = plan;
+    const seen = plan, chosen = picked, typed = () => [by, $(by).value].join(), was = typed();
     let pay, get, to;
     App.act({
+      id: was,
       where: 'bSay',
       async make() {
         const me = S.key.address, [list, mine] = await Promise.all([orders(seen, me), net.positions(me)]); // сменят счёт, пока узел отвечает, - каркас заметит
@@ -271,7 +272,13 @@
       },
       what: () => put(!to ? 'купить {get} за {pay} GNK' : to.all ? 'купить {get} за {pay} GNK, порции придут на другой адрес, {to}' : 'купить {get} за {pay} GNK; {y} из них придут на другой адрес, {to}', { get: App.vgnk(get), pay: cost(pay), ...to }),
       done: 'Куплено. Порции копятся каждую эпоху, забирать можно и разом',
-      after() { more = false; picked = null; $('bSpend').value = $('bGet').value = ''; return 'bTakeSay'; },
+      /* команда ждёт до пяти минут: награду из неё могли выкупить, снять или подорожать, и за отказ рынка взяли бы комиссию */
+      live(slots) {
+        const now = seen.picks.map((p) => [p, slots.find((s) => s.id === p.slot.id)]), why = now.some(([p, s]) => !s || !s.forSale || s.free < p.shares) ? 'Часть этих GNK уже не продаётся. ' : now.some(([p, s]) => s.rate < p.slot.rate) ? 'Цена выросла. ' : '';
+        return why && why + 'Проверьте сумму и нажмите ещё раз';
+      },
+      /* команду для терминала замечаем позже: то, что человек уже набирает для следующей покупки, не стираем. А выбор мог сбросить и сам сайт: награда кончилась */
+      after() { if (typed() === was && (!picked || picked === chosen)) { more = false; picked = null; $('bSpend').value = $('bGet').value = ''; } return 'bTakeSay'; },
     });
   }
   /* Вызовы покупки по свежим ответам узла: {msg, pay, get}. Награда, остаток или цена уже не те, что видел человек, - не подписываем ничего. */
@@ -317,6 +324,11 @@
           }
         }
       },
+      /* Пока подписывали, порции могли раздать. Прежние рынки отклонили бы всю пачку, а v4.1 взял бы комиссию и за пустой вывод */
+      still(now) {
+        const left = now.filter((p) => pays(p) && list.some((x) => x.slotId === p.slotId)).length;
+        if (left < list.length) throw App.stop(left ? 'Часть порций уже доставлена. Проверьте сумму и нажмите ещё раз' : 'Забирать пока нечего');
+      },
       what() {
         const away = list.filter((p) => p.recipient !== key.address);
         return put(away.length ? 'забрать {x}; {y} из них придут на другой адрес, {to}' : 'забрать {x}', { x: App.gnk(sum(list, (p) => p.claimable)), y: App.gnk(sum(away, (p) => p.claimable)), to: homes(away) });
@@ -331,7 +343,7 @@
   /* Порции снова приходят на свой кошелёк. Накопленное забираем этой же транзакцией: отдельная обошлась бы в ещё одну комиссию. */
   function home() {
     const key = S.key;
-    let list = [], all = 0, ready = 0n;
+    let list = [], rich = [], all = 0, ready = 0n;
     App.act({
       where: 'bTakeSay',
       async make() {
@@ -341,12 +353,15 @@
         let n = Math.min(all = away.length, MOST_RETURNS); while (n > 1 && cost(n, claims) > S.me.balance) n--;
         list = away.slice(0, n);
         if (!all) { await App.load(true); throw App.stop('Порции и так приходят на ваш кошелёк'); }
-        const back = (p) => App.call({ set_delivery: { slot_id: p.no, recipient: key.address, auto: true } }, p), rich = list.filter(pays);
+        const back = (p) => App.call({ set_delivery: { slot_id: p.no, recipient: key.address, auto: true } }, p);
+        rich = list.filter(pays);
         const both = list.flatMap((p) => [back(p), ...rich.includes(p) ? [App.call({ claim: { slot_id: p.no } }, p)] : []]);
         ready = sum(rich, (p) => p.claimable);
         /* ящик, который сейчас не может заплатить, не должен мешать вернуть порции */
         return net.estimate(key, both).then(() => both, () => { ready = 0n; return list.map(back); });
       },
+      /* порции из этой же команды раздали без неё: прежние рынки отклонили бы всю пачку */
+      still(now) { if (ready && rich.some((x) => !now.some((p) => p.slotId === x.slotId && pays(p)))) throw App.stop('Часть порций уже доставлена. Проверьте сумму и нажмите ещё раз'); },
       what: () => put(list.length < all ? ready ? 'вернуть порции на ваш кошелёк и забрать {x} (наград: {n} из {all})' : 'вернуть порции на ваш кошелёк (наград: {n} из {all})'
         : ready ? 'вернуть порции на ваш кошелёк и забрать {x}. На {to} они больше не придут' : 'вернуть порции на ваш кошелёк. На {to} они больше не придут', { x: App.gnk(ready), to: homes(list), n: list.length, all }),
       done: () => list.length < all ? 'Готово. Для остальных наград нажмите ещё раз' : 'Готово. Порции приходят на ваш кошелёк',

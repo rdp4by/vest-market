@@ -42,6 +42,7 @@
  *      App.button('bGo', 'Купить', можно)   надпись и открыта ли. Без кошелька главная кнопка (класс go) сама называется
  *                                           «Подключить кошелёк». На время отправки и до проверки рынка закрыты все
  *      App.act({
+ *        id: 'bSpend,100',                  // не обязательно: что именно нажали. То же самое ещё раз - не новое действие
  *        where: 'bSay',                     // где сообщения: <p class="say" id="bSay" role="status"></p> под главной кнопкой. Для кнопки в таблице
  *                                           // годится он же: если его не видно, каркас покажет сообщение в полосе внизу окна
  *        make: async () => {                // собрать сообщения из свежих ответов узла. Передумали - throw App.stop('Цена выросла: …')
@@ -50,6 +51,10 @@
  *        },
  *        what: (msgs) => 'купить 110,9 (V)GNK за 100 GNK',   // «Подпишите в Keplr: купить … GNK. Комиссия сети 0,36 GNK»
  *        done: 'Готово. Порции приходят каждую эпоху',        // через минуту исчезает; можно функцию (msgs) => текст
+ *        still: (positions) => {},          // не обязательно: сверка перед отправкой, когда подпись уже есть; positions - покупки, перечитанные только что.
+ *                                           // Бросила App.stop('…') - ничего не отправим. Команду для терминала сверяем так же, пока она на странице
+ *        live: (slots) => '',               // не обязательно: почему рынок отклонит команду, которая ждёт на странице, или ''. slots - награды сейчас
+ *        sent: () => {},                    // не обязательно: что сделать, когда транзакция ушла в сеть или команду выполнили
  *        after: (msgs) => { more = false; return 'bSay2'; },  // не обязательно: что сделать при успехе; может вернуть другое место сообщения.
  *                                                             // После перезагрузки страницы не зовётся: главное состояние брать из S
  *      });
@@ -157,7 +162,9 @@ var App = (function () {
   /* ---------- сообщения ---------- */
   /* talk - последнее сообщение о действии. Место для него - под кнопкой. Если его не видно (страницу прокрутили или открыли заново,
    * ушли к другой роли), сообщение идёт в полосу внизу окна; прочитанное на месте туда уже не попадает. */
-  let talk = null, trouble = '';
+  let talk = null, trouble = '', band = null; /* band - что сейчас в полосе */
+  /* past - исходы прежних команд {by, text}: под кнопкой их отнесли бы к последнему нажатию. Стоят в полосе своего адреса, пока их не закроют: ни «Назад», ни новое нажатие их не стирает */
+  const past = [], tidy = (s) => s && s.replace(/([，。：]) /g, '$1').replace(/; (?=[\u4e00-\u9fff])/g, '；'); /* в китайском после этих знаков пробела нет */
   function say(id, s, bad) {
     const next = $(id).nextElementSibling;
     if (next && next.classList.contains('cmd')) next.remove();
@@ -165,7 +172,7 @@ var App = (function () {
     if (talk && talk.where === id) talk = null;
   }
   function tell(where, s, bad) {
-    s = s && s.replace(/([，。：]) /g, '$1').replace(/; (?=[\u4e00-\u9fff])/g, '；'); /* в китайском после этих знаков пробела нет */
+    s = tidy(s);
     if (where) say(where, s, bad);
     talk = s ? { where, text: s, bad } : null;
     const low = s && where ? $(where).getBoundingClientRect().bottom + 12 - innerHeight : 0;
@@ -175,11 +182,11 @@ var App = (function () {
   function strip() {
     const box = talk && talk.where && $(talk.where).getBoundingClientRect(), here = box && box.height > 0 && box.top >= 0 && box.bottom <= innerHeight;
     if (here && !S.busy) talk.seen = true;
-    const t = S.broken ? { text: wrong(), bad: true } : talk && !here && !talk.seen ? talk : trouble ? { text: trouble } : null;
+    const old = past.find((x) => S.key && S.key.address === x.by), t = band = S.broken ? { text: wrong(), bad: true } : talk && !here && !talk.seen ? talk : old || (trouble ? { text: trouble } : null);
     show('strip', !!t);
     if (!t) return;
     text('stripText', t.text); $('strip').classList.toggle('bad', !!t.bad);
-    show('stripX', t === talk && !S.busy);
+    show('stripX', (t === talk || t === old) && !S.busy);
   }
 
   /* ---------- части страницы ---------- */
@@ -339,7 +346,7 @@ var App = (function () {
   function announce(where, s, bad) {
     tell(where, s, bad);
     const mine = talk;
-    if (!bad) setTimeout(() => { if (talk === mine) tell(where, ''); }, 60000); /* удача видна минуту, остальное - пока не закроют */
+    if (!bad) setTimeout(() => { if (talk === mine) tell(where, ''); else if (where && talk?.where !== where && $(where).textContent === mine.text) say(where, ''); }, 60000); /* удача видна минуту, остальное - пока не закроют */
   }
   function finale(where, s, bad) { ended.set({ where, s, bad, lang: cfg.lang, at: Date.now(), by: S.key && S.key.address }); announce(where, s, bad); }
   const STEPS = { estimate: 'Считаю комиссию…', send: 'Отправляю…', wait: 'Жду блок…', slow: 'Сеть отвечает дольше обычного. Не позже чем через 6 минут станет ясно, прошла ли транзакция, и кнопки откроются' };
@@ -385,7 +392,10 @@ var App = (function () {
     /* счёт могли сменить и в кошельке, и пока собираем сообщения */
     const OTHER = 'В кошельке выбран другой счёт. Проверьте и нажмите ещё раз', moved = () => !S.key || S.key.address !== key.address, same = () => { if (moved()) throw C.oops(OTHER); };
     let rec = null, answered = false;
-    S.busy = true; ended.set(null); tell(o.where, STEPS.estimate); draw();
+    S.busy = true; ended.set(null);
+    /* нажали другое: исход прежней команды пойдёт в полосу, с её именем, - под кнопкой его отнесли бы к этому нажатию */
+    if (!o.id || o.id !== pressed[key.address]) latest[key.address] = null;
+    pressed[key.address] = o.id; tell(o.where, STEPS.estimate); draw();
     try {
       const [began] = await Promise.all([moment(), recheck(), trust()]); same();
       const msgs = await o.make(), after = () => o.after && o.after(msgs), buying = await inspect(key.address, msgs);
@@ -394,11 +404,11 @@ var App = (function () {
       /* Подключить эпоху можно, пока она не началась: опоздавшая подпись только сожгла бы комиссию, 7 GNK за 40 эпох */
       const named = msgs.flatMap((m) => m.kind === 'recipients' ? m.entries.map((x) => x.epoch) : m.msg.create_slots?.epochs || []), turn = Math.min(...named) <= began.epoch + 1 ? began.turn - 1 : Infinity;
       const until = Math.min(began.height + BLOCKS, turn, buying ? began.portion - 1 : Infinity);
-      if (!key.pubkey) { await offer(deal, msgs, began.height, until, after, from); return; }
+      if (!key.pubkey) { const e = { ...await net.estimate(key, msgs), until }; same(); offer(o, deal, msgs, began.height, e, after, from); return; }
       const sign = async (doc) => {
         /* Подписывать могли минуты: проба ещё раз. Рынок теперь откажет - не отправляем, и комиссия цела. */
         const signed = await W.sign(doc); answered = true;
-        const [now, last] = await Promise.all([moment(), net.estimate(key, msgs).catch((e) => e)]);
+        const [now, last, still] = await Promise.all([moment(), net.estimate(key, msgs).catch((e) => e), o.still && net.positions(key.address).then(o.still).catch((e) => e)]);
         /* Пока окно кошелька ждало, то же могли сделать в соседней вкладке. Номер счёта в этой подписи тогда занят: сеть её не примет, а человеку надо
          * увидеть новые суммы, а не совет нажать ещё раз. Поэтому раньше остальных причин */
         const other = sent.get();
@@ -407,7 +417,7 @@ var App = (function () {
         if (now.height >= turn) throw C.oops('Только что началась новая эпоха. Нажмите ещё раз');
         if (buying && now.height >= began.portion - 1) throw C.oops('Пока вы подписывали, пришла новая порция и цена изменилась. Ничего не отправлено, нажмите ещё раз');
         if (now.height >= until) throw C.oops('Вы подписывали дольше 5 минут. Ничего не отправлено, нажмите ещё раз');
-        if (last instanceof Error) throw C.oops(C.explain(last) + '. Ничего не отправлено');
+        for (const x of [last, still]) if (x instanceof Error) throw C.oops(C.explain(x) + '. Ничего не отправлено');
         return signed;
       };
       const tx = await net.send(key, msgs, sign, (step, x) => {
@@ -421,7 +431,9 @@ var App = (function () {
       /* tx без rec - прошла прошлая, которую считали потерянной. Сначала свежие суммы, потом слова: рядом со старым остатком человек решил бы,
        * что ничего не куплено, и купил бы ещё раз */
       if (rec || old) settle(rec || old, rec ? e : { lost: !e.tx });
+      if (e.tx && (rec || e.passed)) told.add(e.tx.txhash);
       if (e.tx) await since(Number(e.tx.height)); else if (rec || answered) await load(true); else load(true); /* пока ждало окно кошелька, могли купить в соседней вкладке */
+      if (e.tx || rec || answered) { S.busy = false; draw(); } /* выбранной награды могло не стать: слова о смене режима - раньше отказа, не поверх него */
       (e.passed ? finale : tell)(o.where, S.broken ? wrong() : !rec && moved() ? OTHER : e.passed && old ? passed(old) : rec && e.tx ? burnt(rec, C.explain(e)) : C.explain(e), true);
     } finally {
       S.busy = false; draw();
@@ -432,6 +444,7 @@ var App = (function () {
    * лежит транзакция: тогда спрашиваем ещё. */
   async function finish(deal, tx, after) {
     const { where } = deal, to = after && after() || where;
+    told.add(tx.txhash);
     if (to !== where) tell(where, '');
     finale(to, deal.done);
     await since(Number(tx.height));
@@ -446,7 +459,7 @@ var App = (function () {
     }
   }
   /* Исход известен. Запись общая на все вкладки, и в соседней могли уже начать новую: чужую не трогаем. */
-  const settle = (rec, r) => { if ((sent.get() || {}).hash === rec.hash) sent.set(r.lost ? { ...rec, lost: true } : null); };
+  const settle = (rec, r) => { if (r.done) told.add(r.tx.txhash); if ((sent.get() || {}).hash === rec.hash) sent.set(r.lost ? { ...rec, lost: true } : null); };
   const passed = (rec) => put('Прошлая транзакция всё-таки прошла: {a}. Проверьте суммы и решите заново', { a: rec.text });
   /* Ждём исхода, сколько бы это ни длилось: пока он неизвестен, новая подпись могла бы заплатить второй раз. Каждая вкладка узнаёт его сама и
    * сама о нём говорит. */
@@ -460,7 +473,7 @@ var App = (function () {
       if (r.wait) continue;
       settle(rec, r);
       if (r.done && !Number(r.tx.code)) { await finish({ ...rec, where }, r.tx); break; }
-      await load(true);
+      await load(true); S.busy = false; draw();
       tell(where, r.done ? burnt(rec, C.explain(r.tx.raw_log, String(rec.what))) : r.gone ? 'Узел не показал, чем кончилась прошлая транзакция. Проверьте суммы'
         : r.other ? 'Вместо этой транзакции прошла другая с того же адреса. Проверьте суммы и решите заново' : 'Транзакция не вошла в блок, GNK не списаны. Можно отправить ещё раз', true);
       break;
@@ -498,8 +511,8 @@ var App = (function () {
     return all;
   }
   /* Ключ не здесь: вместо подписи - команда. Она встаёт на место полей и кнопок, «Назад» их возвращает; у таблицы - над ней. from - нажатая кнопка */
-  async function offer(deal, msgs, height, until, after, from) {
-    const { where } = deal, home = $(where).parentNode, tall = home.getBoundingClientRect().height, e = { ...await net.estimate(S.key, msgs), until }, all = command(msgs, e);
+  function offer(o, deal, msgs, height, e, after, from) {
+    const { where } = deal, home = $(where).parentNode, tall = home.getBoundingClientRect().height, { until } = e, all = command(msgs, e);
     const back = () => { tell(where, ''); (from.offsetParent ? from : home.querySelector('.go'))?.focus({ preventScroll: true }); };
     const box = el('div', { class: 'cmd' }, el('pre', { tabindex: '0' }, all), el('button', { type: 'button', class: 'pill dark', onclick: (x) => copy(all, x.target) }, 'Скопировать'), el('button', { type: 'button', class: 'alt', onclick: back }, 'Назад'));
     const left = Math.floor((until - height) * cfg.epochHours * 60 / S.epoch.len); // до порции или новой эпохи бывает меньше 5 минут
@@ -507,22 +520,49 @@ var App = (function () {
       : put(C.plural(left, '. Команда действует {n} минуту', '. Команда действует {n} минуты', '. Команда действует {n} минут'), { n: left })));
     home.style.setProperty('--was', tall + 'px'); $(where).after(box); box.children[1].focus({ preventScroll: true });
     (home.closest('.sheet') ? home : box).scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
-    notice(box, deal, msgs, e, after);
+    notice(o, box, deal, msgs, e, after);
   }
-  /* Команду выполнили - это видно по номеру счёта. Чужую транзакцию с тем же номером за свою не выдаём: просто убираем команду, она уже не пройдёт.
-   * Устаревшей называем её, только когда спросили все узлы: отстающий мог не увидеть, что она прошла, и человек заплатил бы второй раз. */
-  async function notice(box, deal, msgs, { until, account: { sequence } }, after) {
-    const { where } = deal, { address } = S.key;
-    for (await C.pause(5000); box.isConnected; await C.pause(5000)) {
-      const late = S.epoch?.height > until + 3, now = await net.account(address).catch(() => null);
-      if (!now || (now.sequence === sequence && !late)) continue;
-      const r = await net.resume({ hash: '0'.repeat(64), address, sequence, at: late ? 0 : Date.now() }).catch(() => ({ wait: true }));
-      if (r.wait || !box.isConnected) continue;
-      if (r.lost) tell(where, 'Команда устарела, нажмите ещё раз', true);
-      else if (!r.done || C.canonical(r.tx.tx.body.messages) !== C.canonical(msgs.map(proto))) { tell(where, ''); load(true); }
-      else if (Number(r.tx.code)) tell(where, C.explain(r.tx.raw_log, String(msgs.flatMap((m) => Object.keys(m.msg || {})))), true);
-      else finish(deal, r.tx, after);
-      return;
+  /* Команду выполнили - это видно по номеру счёта. «Назад» только убирает её с глаз: в терминал её могли уже вставить, поэтому следим до конца её срока,
+   * иначе человек не узнал бы, что купил, и купил бы ещё раз. Чужую транзакцию с тем же номером за свою не выдаём: просто убираем команду, она уже не пройдёт.
+   * Устаревшей называем её, только когда спросили все узлы: отстающий мог не увидеть, что она прошла, и человек заплатил бы второй раз.
+   * Открыли другой адрес - молчим, пока не вернутся. told - о чём уже сказали: ту же команду могли показать дважды, а то же купить и через кошелёк.
+   * latest - последняя команда каждого адреса. Прошла не она, а взятая раньше - говорим в полосе внизу и называем, какая: под кнопкой слова отнесли бы к последней. */
+  const told = new Set(), latest = {}, pressed = {};
+  async function notice(o, box, deal, msgs, { until, fee, account: { sequence } }, after) {
+    const { where } = deal, { address } = S.key, here = () => S.key && S.key.address === address, same = C.canonical(msgs.map(proto)), id = latest[address] = sequence + same;
+    const aside = (s) => { past.push({ by: address, text: tidy(s), bad: true }); strip(); };
+    let blind = 0;
+    for (await C.pause(5000); ; await C.pause(5000)) {
+      if (!here()) continue;
+      const late = S.epoch?.height > until + 3, now = S.busy ? null : await net.account(address).catch(() => null);
+      if (!now) continue;
+      if (now.sequence === sequence && !late) {
+        /* порции пришли и без неё: за пустой вывод взяли бы комиссию */
+        if (o.still && S.me && box.isConnected && here()) try { o.still(S.me.positions); } catch (e) { tell(where, e.message, true); }
+        /* Награды на странице - от одного узла. Он мог уже видеть блок, где прошла эта самая команда, и «уже не продаётся» толкнуло бы купить второй раз:
+         * то же должны сказать двое, и номер счёта после этого - остаться прежним */
+        if (o.live && box.isConnected && o.live(S.slots)) try {
+          const s = o.live(await net.slots(true)), last = await net.account(address);
+          if (s && last.sequence === sequence && box.isConnected && !S.busy && here()) tell(where, s, true);
+        } catch { /* узел не ответил - спросим ещё раз */ }
+        continue;
+      }
+      const r = await net.resume({ hash: '0'.repeat(64), address, sequence, until, at: late ? 0 : Date.now() }).catch(() => ({ wait: true }));
+      if (r.wait || S.busy || !here()) continue;
+      if (r.gone && ++blind < 4) continue; // один сбой поиска ещё ничего не значит
+      const shown = box.isConnected;
+      if (r.gone) { const s = 'Узел не показал, чем кончилась прошлая транзакция. Проверьте суммы'; if (shown) tell(where, s, true); else aside(s); load(true); return; }
+      if (r.over) { if (shown) tell(where, 'Команда устарела, нажмите ещё раз', true); return; }
+      if (!r.done || told.has(r.tx.txhash) || C.canonical(r.tx.tx.body.messages) !== same) { if (shown) { say(where, ''); strip(); } load(true); return; }
+      told.add(r.tx.txhash);
+      const why = Number(r.tx.code) ? C.explain(r.tx.raw_log, String(msgs.flatMap((m) => Object.keys(m.msg || {})))) : '';
+      if (!why && o.sent) o.sent();
+      if (!why && latest[address] === id) { finish(deal, r.tx, after); draw(); return; }
+      await since(Number(r.tx.height)); // сначала свежие суммы, потом слова
+      if (why && shown && latest[address] === id && !S.busy && here()) { tell(where, burnt({ fee }, why), true); return; }
+      const s = why ? burnt({ fee }, put('Прошлая команда не прошла: {a}. {why}', { a: deal.text, why })) : passed(deal);
+      if (!why) ended.set({ where: null, s, bad: true, lang: cfg.lang, at: Date.now(), by: address });
+      aside(s); return;
     }
   }
   /* b - кнопка с надписью или со значком: значок на две секунды сменяется галочкой */
@@ -615,7 +655,7 @@ var App = (function () {
   addEventListener('hashchange', route);
   addEventListener('storage', (e) => { const r = e.key === SENT && !S.busy && sent.get(); if (r && !r.lost) follow(r); });
   addEventListener('scroll', strip, { passive: true });
-  $('stripX').onclick = () => { ended.set(null); tell(talk.where, ''); };
+  $('stripX').onclick = () => { const i = past.indexOf(band); ended.set(null); if (i < 0) tell(talk.where, ''); else { past.splice(i, 1); strip(); } };
   document.addEventListener('visibilitychange', refresh);
   document.addEventListener('DOMContentLoaded', start);
 

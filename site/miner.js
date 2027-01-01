@@ -153,7 +153,7 @@
       },
       /* эпохи добавили к прежним - первая награда не из них, и открывать, может быть, уже есть что */
       done: () => more ? put('Готово. Рынок подключён до {day}', { day: App.day(until(last)) }) : put('Готово. Первая награда придёт {day}. Тогда выберите скидку и откройте продажу', { day: App.day(until(plan.entries[0].epoch)) }),
-      after: () => { open = false; allowed = {}; },
+      after: () => { if (count.value() === many && allowed === may) { open = false; allowed = {}; } }, /* команду для терминала замечаем позже: здесь могли уже набирать другое */
     });
   }
 
@@ -181,7 +181,7 @@
         { rewards: rewards('of', epochsOf(list)), rate: share(discount(list[0].rate, FULL)), have: vgnk(sum(list, unsold)), price: gnk(sum(list, (s) => priceOf(s))) }),
       done: 'Готово. Продажа открыта',
       sent: learned, /* не дожидаясь блока: страницу могут перезагрузить, а счёт сменить */
-      after: () => { learned(); if (edit && list.some((s) => s.id === edit.id)) edit = null; }, /* команда для терминала: о ней узнаём только здесь */
+      after: () => { if (edit && edit.sale && list.some((s) => s.id === edit.id)) edit = null; },
     });
   }
 
@@ -241,7 +241,7 @@
       const x = readRate(line, s.n), ppm = M.rateFor(x / 100, s.n);
       doubt(x, unsold(s), priceOf(s, ppm));
       return { set_rate: { slot_id: s.no, rate_ppm: ppm } };
-    }, 'сменить скидку {rewards} на {rate}: {have} за {price}', 'Готово. Скидка изменена', () => { edit = null; });
+    }, 'сменить скидку {rewards} на {rate}: {have} за {price}', 'Готово. Скидка изменена', () => { if (edit && edit.id === slot.id && edit.input.value === line) edit = null; });
   }
 
   /* Ящики уже есть, но награды этих эпох пойдут мимо них */
@@ -349,7 +349,7 @@
     const input = el('input', { inputmode: 'decimal', autocomplete: 'off', 'aria-label': sale ? 'Скидка покупателю' : 'Новая скидка', value: was }), go = el('button', { class: 'small' }, sale ? 'Открыть' : 'Сменить');
     /* скидку не тронули - платить комиссию не за что */
     const others = () => group().some((r) => r.state === 'ready' && !r.less && r.s.id !== s.id);
-    const submit = (e) => { e.preventDefault(); if (sale) openSale([s], () => readRate(input.value, FULL), input.value !== edit.was && !others(), byTable(), less); else if (input.value === was) endEdit(); else changeRate(s, input.value); };
+    const submit = (e) => { e.preventDefault(); if (sale) openSale([s], () => readRate(input.value, FULL), input.value !== edit.was && !others(), byTable(), less); else if (input.value === was && own().some((x) => x.id === s.id && x.rate === s.rate)) endEdit(); else changeRate(s, input.value); };
     const form = el('form', { class: 'edit', onsubmit: submit, onkeydown: (e) => { if (e.key === 'Escape') endEdit(); } }, input, el('span', {}, '%'), go);
     edit = { id: s.id, form, input, go, was, sale, name }; sure = null;
     App.draw(); input.focus(); input.select();

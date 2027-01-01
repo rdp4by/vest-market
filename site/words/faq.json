@@ -95,7 +95,7 @@
 
   "Кто проверял код?": ["Who has checked the code?", "谁检查过代码？"],
   "Автор и три ИИ: Claude, DeepSeek и GLM.": ["The author and three AIs: Claude, DeepSeek and GLM.", "作者和三个 AI：\u200bClaude、DeepSeek \u200b和 GLM。"],
-  "Автор — своими тестами, Claude — внутри настоящего кода сети Gonka и на тысячах случайных историй, DeepSeek и GLM читали код. Забрать чужое не удалось. Кожаного аудитора не было.": ["The author ran tests of their own. Claude ran the contract inside the real Gonka network code and through thousands of random histories; DeepSeek and GLM read the code. None of them managed to take anyone else’s funds. There was no human auditor.", "作者用自己的测试检查；Claude 在真实的 Gonka 网络代码中运行合约，并用数千个随机场景检验；DeepSeek 和 GLM 查看了代码。没有人能拿走别人的资金。没有经过人工审计。"],
+  "Автор — своими тестами, Claude — внутри настоящего кода сети Gonka и на тысячах случайных историй, DeepSeek и GLM читали код. Забрать чужое не удалось. Целиком проверен один из прежних рынков, в нынешнем — то, что изменилось. Кожаного аудитора не было.": ["The author ran tests of their own. Claude ran the contract inside the real Gonka network code and through thousands of random histories; DeepSeek and GLM read the code. None of them managed to take anyone else’s funds. One of the earlier markets was audited in full; in the current one, only the changes were checked. There was no human auditor.", "作者用自己的测试检查；Claude 在真实的 Gonka 网络代码中运行合约，并用数千个随机场景检验；DeepSeek 和 GLM 查看了代码。他们都没能拿走别人的资金。完整审计的是其中一个旧市场；当前市场只检查了改动部分。没有经过人工审计。"],
   "Отчёт об аудите": ["Audit report", "审计报告"],
   "Код контракта": ["Contract code", "合约代码"],
   "Поднять такой же сайт": ["Run your own copy of this site", "自行部署本站"],
@@ -105,7 +105,7 @@
   "Забрать их можно через сайт автора,": ["You can collect it through the author’s site,", "您可以通过作者的网站"],
   ", или командой. ADDRESS — ваш адрес, KEY — имя ключа, SLOT — slot_id из ответа на первую команду. Майнеру: {\"slots\":{\"limit\":100}} вместо {\"positions\":…} и withdraw_unsold вместо claim, а SLOT — id рядом с вашим адресом, не номер эпохи. Вашего адреса в ответе нет — {\"slots\":{\"limit\":100, \"start_after\":100}}.": [", or with a command. ADDRESS is your address, KEY is the name of your key, SLOT is the slot_id from the answer to the first command. For a miner: {\"slots\":{\"limit\":100}} instead of {\"positions\":…} and withdraw_unsold instead of claim, and SLOT is the id next to your address, not the epoch number. If your address is not in the answer: {\"slots\":{\"limit\":100, \"start_after\":100}}.", " 或用命令来领取。ADDRESS 是您的地址，KEY 是密钥名称，SLOT 是第一条命令返回的 slot_id。矿工请用 {\"slots\":{\"limit\":100}} 代替 {\"positions\":…}，用 withdraw_unsold 代替 claim，SLOT 则是您的地址前面的 id，不是周期编号。返回的内容里没有您的地址时，请用 {\"slots\":{\"limit\":100, \"start_after\":100}}。"],
 
-  "Этот сайт работает с двумя рынками. Повторите команды с адресом прежнего: {a}": ["This site works with two markets. Repeat the commands with the address of the earlier one: {a}", "本站支持两个市场。请把命令中的市场地址换成旧市场的地址，再运行一次：{a}"],
+  "Этот сайт работает и с прежними рынками. Повторите команды с адресом каждого: {a}": ["This site also works with the earlier markets. Repeat the commands with the address of each one: {a}", "本站也支持旧市场。请把命令中的市场地址换成每个旧市场的地址，各运行一次：{a}"],
   "Проданное не вернуть.": ["What is sold cannot be taken back.", "已售出的部分无法收回。"],
   "(V)GNK — это GNK, которые ещё заперты, а не отдельная монета: в кошельке их не видно.": ["(V)GNK means GNK that is still locked, not a separate coin: it does not show in your wallet.", "(V)GNK 指仍在锁仓的 GNK，不是另一种代币，钱包里不会显示。"]
 }

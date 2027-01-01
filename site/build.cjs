@@ -50,7 +50,7 @@ function settings(file) {
   const cfg = JSON.parse(fs.readFileSync(file, 'utf8')), need = (ok, text) => ok || fail('настройки: ' + text);
   for (const k of ['chainId', 'rest', 'rpc', 'market', 'earlier', 'epochHours', 'epochBlocks', 'vesting', 'gas', 'keepForFees', 'refreshSeconds', 'guardBlocks', 'maxBuys']) need(cfg[k] != null, 'нет ' + k);
   /* market - рынок, на котором сайт покупает и продаёт, earlier - прежние: с них только забирают купленное и непроданное */
-  const { isAddress } = require('./core.js'), places = [cfg.market, ...cfg.earlier], terms = ({ buy_guards, fixed_term, ...rest }) => JSON.stringify(rest);
+  const { isAddress } = require('./core.js'), places = [cfg.market, ...cfg.earlier], terms = ({ buy_guards, fixed_term, fixed_recipient, partial_payouts, ...rest }) => JSON.stringify(rest);
   for (const { address, codeId, vaultChecksum, config } of places) {
     need(isAddress(address, 32), 'адрес рынка неверный');
     need(Number.isInteger(codeId) && config, 'market.codeId и market.config обязательны: по ним страница узнаёт свой рынок');

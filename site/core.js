@@ -12,7 +12,8 @@ var VestCore = (function () {
   const UNSEEN = 'Узел не показал, чем кончилась прошлая транзакция. Проверьте суммы';
   const REPLACED = 'Вместо этой транзакции прошла другая с того же адреса. Проверьте суммы и решите заново';
   const REASONS = [
-    /* ответы рынка: его error.rs целиком, кроме invalid config - он бывает только при создании рынка */
+    /* ответы рынка: его error.rs, кроме invalid config (бывает только при создании рынка) и двух отказов v4.1, которых сайт вызвать не может:
+     * другой получатель при повторной покупке и GNK не к покупке */
     [/only the miner of this slot/, 'Это может сделать только майнер, чья это награда'],
     [/no epochs given or too many/, 'За один раз можно подключить от 1 до 40 эпох'],
     [/epoch \d+ has already started|is not in the future/, 'Только что началась новая эпоха. Нажмите ещё раз'],
@@ -146,7 +147,7 @@ var VestCore = (function () {
   const shellQuote = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";
 
   /* ---------- сообщения ---------- */
-  /* GNK прикладываются только к покупке: остальные вызовы рынок тоже примет с деньгами, но не вернёт их */
+  /* GNK прикладываются только к покупке: другой вызов с деньгами v4.1 отклонит, а v2 и v4 примут и не вернут */
   function execute(sender, contract, msg, ngonka) {
     if (ngonka && !msg.buy) throw oops('GNK можно приложить только к покупке');
     return { kind: 'execute', sender, contract, msg, funds: ngonka ? [{ denom: DENOM, amount: String(ngonka) }] : [] };
@@ -492,7 +493,7 @@ var VestCore = (function () {
 
     /* ---------- отправка ---------- */
     /* Покупка на нынешнем рынке; slot - каким его видел человек. Три предела, и рынок откажет, если нарушен хоть один: заплатить не больше pay,
-     * скидка не ниже этой, GNK не меньше get. Опечатку в имени предела рынок не заметит: покупка пройдёт без него. */
+     * скидка не ниже этой, GNK не меньше get. Имена пределов сверены с байт-кодом рынка. */
     const purchase = (sender, slot, shares, pay, get) => execute(sender, main.address, { buy: { slot_id: slot.no, shares, max_price: String(pay), recipient: null, interface_fee: null, min_rate_ppm: slot.rate, min_nominal: String(get) } }, pay);
     /* Вызов контракта делает дорогой всю транзакцию */
     const gasPrice = (msgs) => msgs.some((m) => m.kind === 'execute') ? cfg.gas.wasmPrice : cfg.gas.plainPrice;

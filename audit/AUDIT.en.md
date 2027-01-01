@@ -8,13 +8,24 @@ A market where Gonka miners sell rewards that have not unlocked yet. 28 December
 - **Market:** `gonka19s9v30868s5hxjcuquwzmvjaftvcl43m4fx8v3hjgm3u6v4wg8hsuhrwnj`
 - **Code on mainnet:** market 129, reward vaults 128
 - **Network:** Gonka v0.2.17 and the v0.2.18 branch
-- **After the report:** On 28 December the author released two markets. v3.0.0: commit `1ec6986`, code 130, address `gonka1ny6fqcraaaxfvr9stef4z4wyl6el96dew4n6g29n3fpzzkzr0gaskm97na`. v4.0.0: commit `51e064f`, code 131, address `gonka1ntmyzs6ehtz0fytcx5lc2qxgkcn3yvdec5cs6maza2j2dzzsn86sw6r8zv`. Both protect buyers from a change of terms just before a purchase if the site sends the new fields; v4 also stops buyers from overpaying because of a wrong term. The miner's loss from late rewards remains. Markets v2 and v3 work as before. For details, see the addendum of 29 December at the start of section 1
+- **After the report:** The author released three markets. 28 December: v3.0.0, commit `1ec6986`, code 130, address `gonka1ny6fqcraaaxfvr9stef4z4wyl6el96dew4n6g29n3fpzzkzr0gaskm97na`. v4.0.0: commit `51e064f`, code 131, address `gonka1ntmyzs6ehtz0fytcx5lc2qxgkcn3yvdec5cs6maza2j2dzzsn86sw6r8zv`. Both protect buyers from a change of terms just before a purchase if the site sends the new fields; v4 also stops buyers from overpaying because of a wrong term. 30 December: v4.1.0, commit `2edcbe1`, code 132, address `gonka1ur79p50u4tkx90lnrzsgx9z8c2jja3wslq2s3zxvlevvclgs4yxqnsztq4`. It also removes almost all of the miner's loss from late rewards. The earlier markets work as before. For details, see the addenda at the start of section 1
 
 No human auditor took part, and neither did the contract author. Terms are explained in section 5.
 
 ## 1. Summary
 
 **Addendum, 29 December 2026.** This report covers commit `3e902a6`, market v2. On 28 December the author released two more: v3.0.0 (commit `1ec6986`, code 130) and v4.0.0 (commit `51e064f`, code 131). Both close VS-01 and VS-02, but only if the site sends two new fields: a minimum rate, `min_rate_ppm`, and a minimum amount, `min_nominal`. The author's site and ours do. In v4, the term is fixed when the sale opens, and late rewards stay off sale: VS-03 is closed and VS-06 partly closed. The miner's loss from a late reward remains (VS-07, VS-08), in v4 right from the opening: that reward cannot be sold through the slot, and what is left of the earlier one sells below the correct price. The other findings still apply, except for part of VS-26 in v4. Markets v2 and v3 work as before. Tests on the mainnet bytecode confirm the fixes; we did not repeat the whole audit (section 12).
+
+**Addendum, 1 January 2027.** On 30 December the author released market v4.1.0 (commit `2edcbe1`, code 132). It has every fix from section 8 except the one for VS-04:
+
+- after a late reward, the unsold part still sells at almost the correct price: the miner loses less than 1% of the price at a 10% discount (VS-07);
+- a second purchase does not change the delivery address (VS-12);
+- the market rejects GNK attached to anything but a purchase, and unknown fields (VS-17, VS-18);
+- a `claim` with nothing to pay no longer reverts the other actions signed with it (VS-19);
+- if someone else's vesting account has been handed over to a vault, buyers can claim what has already unlocked (VS-22);
+- the market's records include the slot number (VS-26).
+
+The README has been corrected and warns about almost everything that remains. The other findings stand as on v4; VS-06, VS-07, VS-17, VS-19, VS-22 and VS-26 are only partly closed. Markets v2, v3 and v4 work as before. We tested the fixes on the mainnet bytecode, running the same actions on v4 and v4.1; the network around it was our own model. Market v4.1 has not had a full audit (section 12).
 
 | Severity | Findings |
 |---|---:|
@@ -27,7 +38,7 @@ No human auditor took part, and neither did the contract author. Terms are expla
 
 **No one was able to steal other people's funds or get paid twice:** not an outsider, not a miner, not a buyer, not the contract author. Buyers receive everything they bought: the shortfall over the full term is billionths of a GNK. The author can lock someone else's reward forever in one case only: when the miner has assigned the recipient separately from creating the slot (VS-11).
 
-You can use the market through a site that buys on market v4, sends both limits and takes the term from the network. Our site, Vesting Market, does this: https://github.com/rdp4by/vest-market.
+You can use the market through a site that buys on market v4.1 (or v4), sends both limits and takes the term from the network. Our site, Vesting Market, does this: https://github.com/rdp4by/vest-market.
 
 - **The main issues in the code are VS-01 and VS-02.** The price limit protects what you pay, not what you get. Before someone else's purchase, the miner can change the slot, and the buyer gets less for the same money. The buyer can lose the discount, but no more: everything else, except the fee, always comes back.
 - **Rewards from different epochs in one vault: VS-03, VS-06, VS-07.** The buyer overpays, or the miner gets less than they should. The network knows the correct term.
@@ -37,11 +48,10 @@ You can use the market through a site that buys on market v4, sends both limits 
 
 | Who | What | Findings |
 |---|---|---|
-| Author | the main issues are already fixed: VS-01 and VS-02 in v3.0.0, VS-03 in v4.0.0. What remains is to allow for late rewards in the price (the formula is in section 8) and to reject unknown fields: a typo in the name of a new field silently leaves the purchase without protection | VS-07, VS-18 |
-| Author | correct the promises in the README: this does not need a new market | section 8 |
-| Buyers and sites | buy on market v4 (or v3) through a site that sends both limits, the rate and the amount; on market v2, compare what you got with what was promised. Take the term from the network | VS-01, VS-02, VS-03 |
+| Author | the main issues are fixed: VS-01 and VS-02 in v3.0.0, VS-03 in v4.0.0, VS-07 and VS-18 in v4.1.0. What remains is a full audit of v4.1.0 | section 8 |
+| Buyers and sites | buy on market v4.1 (or v4 or v3) through a site that sends both limits, the rate and the amount; on market v2, compare what you got with what was promised. Take the term from the network | VS-01, VS-02, VS-03 |
 | Miners | create the slot and assign the recipient in one transaction, and open the sale on the day the reward arrives, once the vault holds the full amount | VS-04, VS-07, VS-08, VS-09 |
-| Our site | market v4 and both limits have been connected since 29 December. Still to do: test with real wallets that the signature keeps its time limit | VS-01, VS-02 |
+| Our site | market v4.1 and both limits are connected. Still to do: test with real wallets that the signature keeps its time limit | VS-01, VS-02 |
 
 ## 2. What we checked
 
@@ -148,6 +158,8 @@ Neither of the two models noticed these six findings: VS-01, VS-02, VS-11, VS-15
 
 **The v4 market.** Later it read all the code of the new release: another 18 minutes and $0.30. The money adds up, there are enough coins for the last person to be paid, and the purchase limits are checked before any money moves. It calls the term an honest upper limit: true, except for a slot opened in the last 120 blocks of an epoch (VS-23). Five of its six remarks are correct, all of them minor: two are about coins and rewards that arrive after opening (the author describes this in the README), three are about the wording of the README. One is wrong: it took a phrase about a tiny reward to mean redirecting someone else's. It did not name the miner's loss from a late reward (VS-07).
 
+**The v4.1 market.** Two independent runs of the model read the new code: 20 minutes and $0.34. The term, the price and the money add up. In substance both found the same thing: withdrawing the unsold part waits until the vault's whole balance unlocks, not just what is owed to buyers (VS-22).
+
 **Conclusion.** Nobody can steal from others or get more than they should, and the calculations are correct. It considers one weakness serious: someone else's vesting account at the vault address (VS-22), which section 5 rates as low. The rest is inaccuracies in the README and user mistakes where the contract meets the network.
 
 ### Conclusion: GLM
@@ -181,7 +193,9 @@ Neither of the two models noticed these six findings: VS-01, VS-02, VS-11, VS-15
 - we raised the severity of VS-22 from informational to low
 - we built and tested a different fix for VS-12: the earlier one did not close the weakness
 
-**The v4 market.** Later it read all the code of the new release: another 6 minutes and $0.03. The money adds up, the purchase limits are checked before any money moves, and it found no broken README promises. On the term it said the same as DeepSeek and missed the same exception. Its two remarks are correct and negligible: rounding crumbs, less than 0.0002 GNK over the whole life of a slot, and coins of another kind stay in the vault. It writes that the miner loses nothing, and that is a mistake: a late reward makes the unsold remainder cheaper (VS-07).
+**The v4 market.** Later it read all the code of the new release: another 6 minutes and $0.03. The money adds up, the purchase limits are checked before any money moves, and it found no broken README promises. On the term it said the same as DeepSeek and missed the same exception. Its two remarks are correct and negligible: rounding crumbs, less than 0.0002 GNK over the whole life of a slot, and coins of another kind stay in the vault. It writes that the miner loses nothing, and that is a mistake: after a late reward the unsold part sells below the correct price (VS-07).
+
+**The v4.1 market.** It read the new code while comparing our site and this report with it. It named no weaknesses in the market.
 
 **Conclusion.** Nobody can steal from others, and the calculations are correct. It named two weak spots: the term of a slot with two rewards (VS-03) and someone else's vesting account (VS-22).
 
@@ -248,7 +262,7 @@ Terms:
 
 ## 7. Findings and recommendations
 
-The numbers come from tests on the mainnet bytecode. Line numbers refer to commit `3e902a6`: the findings describe market v2. If something was done in v3 or v4, the "For the contract author" line says so. "Closed" on the "Our site" line means that this cannot happen on our site.
+The numbers come from tests on the mainnet bytecode. Line numbers refer to commit `3e902a6`: the findings describe market v2. If something was done in v3, v4 or v4.1, the "For the contract author" line says so. "Closed" on the "Our site" line means that this cannot happen on our site.
 
 ### VS-01. The price limit protects what you pay, not what you get
 
@@ -258,9 +272,9 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** `market/src/contract.rs:449`: only `total` is compared; nothing limits the amount bought (`nominal`, line 447). `sync` (line 117) changes that amount, and `set_rate` (line 352) changes the price
 - **What happens:** A buyer can set how much they are willing to pay, but not how much reward they want to receive. Before someone else's purchase, the miner can pass their own GNK through the vault and lower the discount: the same money now buys less. The market accepts such a purchase. This requires that at least 0.1% of the slot has already been sold. The miner can buy that share too, with a second wallet, so the first buyer is not protected either.
 - **Numbers:** At a 10% discount, the buyer loses up to 10% of the amount bought; at 50%, up to 50%. On the first live reward, that is 5.04 GNK out of 50.43. Everything else, except the fee, always comes back.
-- **For the contract author:** Done in v3.0.0, also in v4.0.0: `Buy` has two optional fields, `min_rate_ppm` ("minimum rate") and `min_nominal` ("minimum amount"). Tested on the mainnet bytecode of both markets: they reject such a purchase, and an honest one goes through. Calls without these fields work as before, but they have no protection, in v4 even in a slot with no sales yet. Market v2 cannot be upgraded.
-- **For users:** On markets v3 and v4, buy through a site that sends both new fields to the market. On market v2, after a purchase, compare what you got with what was promised. On a site without this check, buy a large amount in parts and check after each one. If you were cheated, do not buy from that miner again.
-- **Our site:** Closed. The site buys only on market v4 and sends both limits with every purchase, including the terminal command: the rate must not be lower than shown, and the amount must be at least 99% of what is shown. It will not sign a purchase without them.
+- **For the contract author:** Done in v3.0.0, also in v4.0.0 and v4.1.0: `Buy` has two optional fields, `min_rate_ppm` ("minimum rate") and `min_nominal` ("minimum amount"). Tested on the mainnet bytecode of v3, v4 and v4.1: they reject such a purchase, and an honest one goes through. Calls without these fields work as before, but they have no protection, in v4 and v4.1 even in a slot with no sales yet. Market v2 cannot be upgraded.
+- **For users:** On markets v3, v4 and v4.1, buy through a site that sends both new fields to the market. On market v2, after a purchase, compare what you got with what was promised. On a site without this check, buy a large amount in parts and check after each one. If you were cheated, do not buy from that miner again.
+- **Our site:** Closed. The site buys only on market v4.1 and sends both limits with every purchase, including the terminal command: the rate must not be lower than shown, and the amount must be at least 99% of what is shown. It will not sign a purchase without them.
 
 ### VS-02. An unlock arrives, the discount is cut, and the total stays the same
 
@@ -270,8 +284,8 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** `market/src/contract.rs:449`, `352`
 - **What happens:** The same weakness, but here the miner needs only one action: lowering the discount. The unlock itself reduces the reward in the slot when it arrives between the signature and the block. The total stays the same, and the price limit does not notice this. If the discount is not lowered, nothing is lost, so this takes a rare coincidence.
 - **Numbers:** At a 10% discount, the loss is 0.55% of the amount bought at the start of the term and peaks at 2.37% when 42 unlocks are left. At 50%, it peaks at 5.28% when 18 are left.
-- **For the contract author:** Done in v3.0.0, also in v4.0.0: the same `min_rate_ppm` field as in VS-01. Market v2 cannot be upgraded.
-- **For users:** On markets v3 and v4, buy through a site that sends the new fields. On market v2, do not sign a purchase in the last minutes before an unlock.
+- **For the contract author:** Done in v3.0.0, also in v4.0.0 and v4.1.0: the same `min_rate_ppm` field as in VS-01. Market v2 cannot be upgraded.
+- **For users:** On markets v3, v4 and v4.1, buy through a site that sends the new fields. On market v2, do not sign a purchase in the last minutes before an unlock.
 - **Our site:** Closed. A signature is valid for about 5 minutes and never past the next unlock. If the wallet drops the time limit and an unlock arrives before the block, the buyer pays only for what is left, and if the difference is more than 1%, the market refuses.
 
 ### VS-03. Rewards from different epochs in one vault: the term shown is shorter than the real one
@@ -282,7 +296,7 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** `market/src/contract.rs:169` (`extend_term`) and `207` (`remaining_epochs`)
 - **What happens:** The market keeps one shared term for the whole slot. If a miner sends rewards from different epochs to one vault, the market calculates an average term. The closer to the end, the further it drifts from the real one: unlocks are still coming, but by the market's count only one epoch is left. A late buyer pays almost the full price for a long wait. The sites do not allow this: they give every epoch its own vault. By hand, it is easy to do: of the 8 miners who assigned a recipient, 6 entered one address for 28–40 epochs at once (27 December 2026; so far these addresses are ordinary wallets).
 - **Numbers:** At discounts of 10% and 50%: with two rewards of 600 GNK, 100 epochs apart, and a purchase another 80 epochs later, the buyer overpays by 1.8% and 12%. With one address for 40 epochs in a row, 500 GNK each, by 1% and 8.3%, which is 161 and 809 GNK. The worst case comes at the end, after small rewards: a remainder of 50 GNK sells for 4.6 and 23 GNK above the fair price, a remainder of 794 GNK for 62 and 313 above it. These numbers are for a market that is called every epoch; if it is called every 30 epochs, the first example gives 0.8% and 5%.
-- **For the contract author:** Done in v4.0.0: the term is fixed when the sale opens, and a reward that arrives later is credited to the miner; it can no longer be sold through this slot. Tested on the mainnet bytecode: the buyer did not overpay in any of 3,940 cases. The fix for VS-07 is not there, so the loss has shifted to the miner. Markets v2 and v3 cannot be upgraded.
+- **For the contract author:** Done in v4.0.0: the term is fixed when the sale opens, and a reward that arrives later is credited to the miner; it can no longer be sold through this slot. Tested on the mainnet bytecode: the buyer did not overpay in any of 3,940 cases. The fix for VS-07 came out later, in v4.1.0, so on market v4 the loss has shifted to the miner. Markets v2 and v3 cannot be upgraded.
 - **For users:** Check the term on a site that takes the schedule from the network: ours does, and the author's does on markets v2 and v3. On those markets, do not trust the `remaining_epochs` field.
 - **Our site:** Closed. The term, the date of the last unlock and the return are calculated from the network's schedule; until the schedule is available, you cannot buy.
 
@@ -295,7 +309,7 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** `market/src/contract.rs:335`: `end_epoch = current + vesting_epochs`
 - **What happens:** The term is counted from the opening, not from the arrival of the reward. If the miner opens late, the market applies the discount for all 180 epochs, although some of the unlocks have already arrived. The README states the direction of this error the other way round: both DeepSeek and GLM noticed this.
 - **Numbers:** At a 10% discount, opening 10 epochs late costs 0.61% of the price, 30 epochs 1.81%, 90 epochs 5.23%. At 50%, it costs 5.3%, 14% and 33%.
-- **For the contract author:** Count the end of the term from the reward's epoch: `slot.epoch + 1 + vesting_epochs`. One line, tested; correct as long as the vault holds one reward. Needs a new market: v4.0.0 does not have this. Its README now states the direction correctly.
+- **For the contract author:** Count the end of the term from the reward's epoch: `slot.epoch + 1 + vesting_epochs`. One line, tested; correct as long as the vault holds one reward. Needs a new market. Neither v4.0.0 nor v4.1.0 has this, and on purpose: with a second reward in the vault, VS-03 would be back, the author writes in `THREAT_MODEL.md`. The v4.1.0 README states the loss and advises opening on the day the reward arrives.
 - **For users:** Open the sale on the day the reward arrives. If you are late, lower the rate: new rate = rate × (unlocks left + 1) / (term shown by the market + 1). If the reward does not sell, repeat in a month or two.
 - **Our site:** Lowers the rate by itself, in the same transaction as the opening, but only once. If you open 30 epochs late, then another 60 epochs later the error is again about 0.6%.
 
@@ -307,7 +321,7 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** `market/src/contract.rs:293` (`for_sale: true` at creation), `352`
 - **What happens:** The discount is set in advance, when the slot is created, and takes effect as soon as the sale opens. One wrong digit gives the reward away at half price.
 - **Numbers:** A rate of 2208 instead of 1104, that is 20% instead of 10%, costs 9.99% of the reward; 5555 instead of 552 costs 45%. Before the opening, a correction costs 0.19 GNK.
-- **For the contract author:** The code does not need to change. Add a warning to the README.
+- **For the contract author:** The code does not need to change. The v4.1.0 README has a warning.
 - **For users:** Check the discount once more before opening.
 - **Our site:** Shows the discount and how much GNK the miner will get, and asks for confirmation if the discount is above 20%. It will not stop a "20 instead of 10" mistake: you have to check the numbers yourself.
 
@@ -320,7 +334,7 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** `market/src/contract.rs:169` (`extend_term`)
 - **What happens:** The reverse of VS-03. If a new reward arrives and nobody calls the market for a long time, the market treats that reward as if it had just arrived. The same happens if several rewards arrive before the opening. The term comes out longer, and the discount larger than it should be. Plain coins sent to the vault address also shift the term, although the README promises that they do not. With one reward, this happens only if the previous call to the market came in the last 120 blocks of an epoch. There is no profit in doing this on purpose: whatever is sent goes to the miner.
 - **Numbers:** At discounts of 10% and 50%: two rewards of 600 GNK, 100 epochs apart, and then another 80 epochs without calls cost 4.7% and 31% of the price. With 10 rewards in a row before the opening, the loss is 0.3% and 2.4%; with 40, it is 1.1% and 9.4%. With 40 rewards in a row and then 140 epochs without calls, it is 8.5% and 46%.
-- **For the contract author:** Partly done, by the same fix in v4.0.0 as in VS-03: after the opening, neither rewards nor coins shift the term. It does not help rewards that arrived before the opening.
+- **For the contract author:** Partly done, by the same fix in v4.0.0 as in VS-03: after the opening, neither rewards nor coins make the term longer. In v4.1.0 they only shorten it, and the price takes that into account (VS-07). The fix does not help rewards that arrived before the opening.
 - **For users:** One vault, one reward. On markets v2 and v3, if a second one has already arrived in an open slot, trigger a distribution in the same epoch: anyone can do this.
 - **Our site:** Closed. Every epoch goes to its own vault.
 
@@ -333,7 +347,7 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** `market/src/contract.rs:137` (`extra`), `150`
 - **What happens:** After the first sale, a new reward belongs to the miner, but the market first counts its unlocks against the earlier reward. The earlier reward runs down faster than the market assumes, and the remainder sells below the correct price.
 - **Numbers:** At a 10% discount, one more reward of the same size costs 5.2% of the price, nine cost 8.8%. At 50%, they cost 33% and 46%.
-- **For the contract author:** v4.0.0 does not have this, and it is needed more there: a late reward lowers the price from the moment the sale opens, even before the first sale. In the `remaining_epochs` function (line 207), multiply the term by `tracked` / (`tracked` + `extra` × term / 180). DeepSeek suggested the formula. 7 lines, built and tested, on the v4 code too: instead of 5.2%, the miner loses less than 1%. Needs a new market.
+- **For the contract author:** Done in v4.1.0: in the `remaining_epochs` function, the term is multiplied by `tracked` / (`tracked` + `extra` × term / 180) and rounded up. DeepSeek suggested the same formula. Tested on the mainnet bytecode: instead of 5.2%, the miner loses less than 1%, and the buyer does not overpay. v4.0.0 does not have this, and there a late reward lowers the price from the moment the sale opens, even before the first sale.
 - **For users:** Do not send rewards to a slot that is already open.
 - **Our site:** Closed. Every epoch goes to its own vault.
 
@@ -346,7 +360,7 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** `market/src/contract.rs:331`: any amount above zero is enough to open the sale
 - **What happens:** Any miner can send a small reward of their own to someone else's vault. If the vault's owner opens the sale before their own reward arrives, and someone buys at least 0.1%, the large reward can no longer be sold through this slot.
 - **Numbers:** A purchase for 0.1 GNK is enough. A reward of 60,000 GNK then reaches the miner in ordinary unlocks.
-- **For the contract author:** The contract cannot tell the miner's own reward from someone else's. The README already has a warning. In v4.0.0, no purchase is needed: opening too early is enough.
+- **For the contract author:** The contract cannot tell the miner's own reward from someone else's. The README already has a warning. In v4.0.0 and v4.1.0, no purchase is needed: opening too early is enough.
 - **For users:** Open the sale only when the amount in the vault matches the reward credited to you.
 - **Our site:** Closed. The site compares the amount in the vault with the amount credited by the network and does not open the sale on a smaller one without a warning.
 
@@ -359,7 +373,7 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** `market/src/contract.rs:253`, `263`: the vault is created separately from assigning the recipient, and only before the epoch starts
 - **What happens:** Creating a slot and assigning the recipient are two separate actions. If the miner does not create the slot before the epoch changes, or gets the address wrong, the reward goes to a place it cannot be recovered from.
 - **Numbers:** The whole reward is lost. If both actions were in one transaction and it came too late, only the fee is lost.
-- **For the contract author:** Say in the README: both actions in one transaction only.
+- **For the contract author:** Done in the v4.1.0 README: both actions in one transaction only.
 - **For users:** Do both actions in one transaction and check with the `routed` query. If the recipient is assigned but there is no slot, you can still create the slot, or point the reward back to yourself, until the epoch starts.
 - **Our site:** Closed. Always one transaction; the site calculates the vault address itself and checks it against the market.
 
@@ -371,7 +385,7 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** the author's README, section "Incident playbook"
 - **What happens:** The README advises: if a bug is found in the market, point the rewards of epochs that have not ended yet back to yourself. The network allows this only for epochs that have not started yet. If the list contains even one epoch already in progress, the whole transaction is reverted.
 - **Numbers:** In the test, epoch 4 was in progress, and the rewards of epochs 2–6 were routed to vaults. The network rejected the whole list "4, 5, 6 back to me", so epochs 5 and 6 stayed with the market too. The list "5, 6" went through. The reward of epoch 4 arrived in the vault: the miner had not opened the sale and withdrew the unlock, 0.51 GNK, themselves.
-- **For the contract author:** In the README, replace "have not ended" with "have not started".
+- **For the contract author:** Done in the v4.1.0 README: only the rewards of epochs that have not started yet can be pointed back.
 - **For users:** You can point back to yourself only the rewards of epochs that have not started yet.
 - **Our site:** Closed. "Disconnect the market" touches only future epochs.
 
@@ -383,7 +397,7 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** `market/src/contract.rs:279`: vaults are created from code 128, and whoever uploaded that code has the right to forbid this
 - **What happens:** Whoever uploaded the vault code has the right to forbid creating new contracts from it. What is already sold or open works as before. This is dangerous only if the miner has already assigned the recipient but has not created the slot yet.
 - **Numbers:** The fee is lost. If the recipient is assigned in a separate transaction, the whole reward is lost forever: 10,000 GNK in the test.
-- **For the contract author:** Describe this right in the README.
+- **For the contract author:** Done in v4.1.0: the README now says that whoever uploaded the vault code can stop new slots.
 - **For users:** Create the slot and assign the recipient in one transaction.
 - **Our site:** Closed. Always one transaction. Before signing, the site says that the market is not accepting new rewards, so the fee is not lost.
 
@@ -395,7 +409,7 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** `market/src/contract.rs:480`, `558`
 - **What happens:** The delivery address belongs to the buyer's whole share in the slot, not to a single purchase. A purchase "for a friend" also sends the friend everything from the earlier shares, including what has already accrued. An ordinary second purchase does the opposite: it goes to the address recorded before.
 - **Numbers:** A buyer who held 45% bought 10% for a friend: the friend got 48.9 GNK, not 7.7.
-- **For the contract author:** Reject a purchase with a different address if the buyer already has shares in this slot: `SetDelivery` is there for changing the address. 6 lines, +0.00006 GNK, built and tested. Needs a new market. It would also help to record the address in the purchase event.
+- **For the contract author:** Done in v4.1.0: a purchase with a different address is rejected if the buyer already has shares in this slot; `SetDelivery` is there for changing the address. Tested on the mainnet bytecode. The purchase event now includes the address too. Markets up to and including v4.0.0 cannot be upgraded.
 - **For users:** Send a gift as a separate transfer, not through the delivery address.
 - **Our site:** Closed. The site never enters other people's addresses, shows the recorded one before signing and can switch it back to yours.
 
@@ -408,7 +422,7 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** `market/src/contract.rs:212`: of all well-formed addresses, only the market itself and this slot's vault are rejected
 - **What happens:** You can enter someone else's vault, a system account of the network or an address that has no owner. The unlocks go there and cannot be recovered.
 - **Numbers:** Of 37 addresses that belong to others or are unusable, 20 took the unlocks for good, 6 are blocked by the network (the money waits in the vault) and 11 were rejected by the market. Once you change the address, the next unlocks come to you again.
-- **For the contract author:** A full list cannot be kept in the contract. Add a warning to the README.
+- **For the contract author:** A full list cannot be kept in the contract. The v4.1.0 README has a warning.
 - **For users:** Enter only your own wallet. An exchange address will not work: unlocks are delivered without a memo.
 - **Our site:** Closed. The site will not sign any delivery address other than your own.
 
@@ -421,7 +435,7 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** `market/src/contract.rs:521`
 - **What happens:** The market has no way to transfer a share to someone else. If a seller promised a share by changing the delivery address, they can switch the address back at any moment.
 - **Numbers:** The second-hand buyer loses everything except the unlocks that have already arrived.
-- **For the contract author:** A real share transfer means a new message and new checks. Until it exists, say in the README that a share cannot be transferred.
+- **For the contract author:** A real share transfer means a new message and new checks. It does not exist yet; the v4.1.0 README says that a share cannot be transferred.
 - **For users:** Do not buy shares second-hand.
 - **Our site:** Does not offer such a sale.
 
@@ -434,8 +448,8 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **What happens:** A buyer decides to change the delivery address, but someone triggers a distribution first. Everything accrued goes to the old address.
 - **Numbers:** A share of 41.8 GNK accrued 6.97 GNK over 30 epochs: it went to the old address.
 - **For the contract author:** Nothing to change: this is by design.
-- **For users:** Change the address first, then let the unlocks accrue. Send the change on its own, without a claim under the same signature: if a distribution gets in first, both are reverted.
-- **Our site:** Affects only the "Switch back to my wallet" button: if a distribution gets in first, what has accrued goes to the earlier address, and you have to press the button again.
+- **For users:** Change the address first, then let the unlocks accrue. On markets up to and including v4.0.0, send the change on its own, without a claim under the same signature: if a distribution gets in first, both are reverted. On v4.1 the address changes either way.
+- **Our site:** Affects only the "Switch back to my wallet" button: if a distribution gets in first, what has accrued goes to the earlier address. The site does not send such a transaction, and you have to press the button again.
 
 ### VS-16. A remainder below 1 GNK does not arrive by itself
 
@@ -458,7 +472,7 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** `market/src/contract.rs:84`: only `buy` checks `info.funds`
 - **What happens:** Eight of the nine actions silently accept attached coins. The same goes for a plain transfer to the market address. There is no way to get the coins back.
 - **Numbers:** In the test, 45 GNK got stuck.
-- **For the contract author:** Reject coins attached to anything but a purchase. 3 lines, gas does not change. This does not stop a plain transfer to the market address. Needs a new market.
+- **For the contract author:** Done in v4.1.0: the market rejects coins attached to anything but a purchase. Tested on the mainnet bytecode. This does not stop a plain transfer to the market address, and the README says so.
 - **For users:** Do not send GNK to the address of the market or of a vault.
 - **Our site:** Closed. GNK is attached only to a purchase; the site will not sign anything else.
 
@@ -470,9 +484,9 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** `market/src/msg.rs`: there is no `deny_unknown_fields`, and `cosmwasm-schema` 2.3 does not add it by itself
 - **What happens:** The market does not flag unknown fields. A typo in a field name looks like a success. In v3 and v4, the same applies to the new fields: a typo in `min_rate_ppm` or `min_nominal` passes silently, and the purchase is left without protection.
 - **Numbers:** A site with a typo in a field name did not receive its interface fee of 47.48 GNK.
-- **For the contract author:** `#[serde(deny_unknown_fields)]` on `ExecuteMsg`, `QueryMsg` and `InterfaceFee`. 3 lines, +0.0001 GNK. Built and tested. Needs a new market: neither v3.0.0 nor v4.0.0 has this.
+- **For the contract author:** Done in v4.1.0: `#[serde(deny_unknown_fields)]` on `ExecuteMsg`, `QueryMsg` and `InterfaceFee`. Tested on the mainnet bytecode: a purchase with a typo in the name of a limit goes through on v4 and is rejected on v4.1. Markets up to and including v4.0.0 cannot be upgraded.
 - **For users:** Build calls from `msg.rs`, not from memory.
-- **Our site:** Closed. The names of all fields, both limits included, are checked against the bytecode of market v4. Before signing, the site checks the whole purchase.
+- **Our site:** Closed. The names of all fields, both limits included, are checked against the bytecode of market v4.1. Before signing, the site checks the whole purchase.
 
 ### VS-19. One rejected action reverts everything signed with it
 
@@ -483,9 +497,9 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** `market/src/contract.rs:551`: an error when there is nothing to pay reverts the whole transaction
 - **What happens:** If the market rejects one of the actions, all of them are reverted, and the fee is charged for the whole batch. Most often this is a claim with nothing left to pay: someone else has already triggered a distribution.
 - **Numbers:** The fee for 20 claims under one signature is 6.24 GNK.
-- **For the contract author:** Do not reject `claim` when there is nothing to pay. One line, built and tested. Needs a new market. `withdraw_unsold` fails in the same way (line 376), but there nobody can get ahead of the miner.
+- **For the contract author:** Done in v4.1.0: `claim` does not fail when there is nothing to pay; its fee is still charged. Tested on the mainnet bytecode. `withdraw_unsold` still fails, but there nobody can get ahead of the miner.
 - **For users:** Split large batches.
-- **Our site:** Almost fully closed. After signing, the site tests the whole call against the network once more and does not send it if it is rejected. That leaves the few seconds before the block; for the terminal command (for those who use the site by address, without a wallet) it is about 5 minutes.
+- **Our site:** Almost fully closed. After signing, the site tests the whole call against the network once more and does not send it if it is rejected. Market v4.1 does not reject an empty `claim`, so the site also reads again what has accrued: if even one reward in the batch has nothing left to claim, the site does not send the transaction. That leaves the few seconds before the block; for the terminal command (for those who use the site by address, without a wallet) it is about 5 minutes.
 
 ### VS-20. A distribution to 100 buyers does not fit in one transaction
 
@@ -496,7 +510,7 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** `market/src/contract.rs:39` (`MAX_LIMIT = 100`), the author's README
 - **What happens:** The network's gas limit is 10 million per transaction, and a distribution to 100 buyers does not fit into it. The README says to measure this before launch. Gas use cannot be estimated before the unlock arrives: a trial run shows less. Such a distribution makes up to 100 transfers, not up to 200 as the README says.
 - **Numbers:** 97–98 buyers fit, with no margin. If their addresses are new to the network, 85; if no delivery goes through, 80. Gas use is 1.6–7.6 times the estimate taken before the unlock.
-- **For the contract author:** In the README, write 80 instead of 100 and "up to 100 transfers" instead of 200.
+- **For the contract author:** Done in the v4.1.0 README: no more than 80 buyers at a time, one transfer for each.
 - **For users:** Bots should distribute to at most 80 buyers at a time, preferably 40, to keep a gas margin.
 - **Our site:** Not affected: the site does not trigger distributions.
 
@@ -508,8 +522,8 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** outside the contract: anyone can create an identical market
 - **What happens:** A copy of the market with the same code, but with a different fee recipient or different vault code, looks the same. Trade records can also be forged from another contract, but the contract address in the record (`_contract_address`) cannot be forged: use it to tell real records from forged ones. And on the real market, a third-party site can add its own interface fee of up to 2.9%.
 - **Numbers:** On a fake market, the buyer loses everything they paid. With a third-party site's interface fee, at a price of 100.05 GNK, the buyer paid 103.05 instead of 100.15.
-- **For the contract author:** Add the vault code and the admin to the README's list of things to check. The code checksums are now published: in the v3.0.0 and v4.0.0 releases and in `artifacts-v2/checksums.txt`. But the README points to `artifacts/checksums.txt`, and there is no such file. It is worth adding the addresses of all the markets there too.
-- **For users:** Check the market address. The author now has three real markets. The address of v2 is `gonka19s9v…suhrwnj`, code 129, code checksum `af10eb72…7865`. The address of v3 is `gonka1ny6f…skm97na`, code 130, checksum `29492f3d…70fd`. The address of v4 is `gonka1ntmy…sw6r8zv`, code 131, checksum `15ca23cd…2ada`. The full checksums are in section 13. `buy_guards` and `fixed_term` are self-declared: trust the checksum. When signing, look at `interface_fee`: this is the interface fee, which goes to the site.
+- **For the contract author:** Done in the README (branch `main`, since commit `f373872`): the addresses and checksums of all markets are in one table, and the list of things to check includes the vault code and the admin.
+- **For users:** Check the market address. The author now has four real markets. The address of v2 is `gonka19s9v…suhrwnj`, code 129, code checksum `af10eb72…7865`. The address of v3 is `gonka1ny6f…skm97na`, code 130, checksum `29492f3d…70fd`. The address of v4 is `gonka1ntmy…sw6r8zv`, code 131, checksum `15ca23cd…2ada`. The address of v4.1 is `gonka1ur79…nsztq4`, code 132, checksum `1a2f43bd…d4e0`. The full checksums are in section 13. `buy_guards` and `fixed_term` are self-declared: trust the checksum. When signing, look at `interface_fee`: this is the interface fee, which goes to the site.
 - **Our site:** Closed. The address is built into the site; the code, the admin and the settings are checked. The site charges no interface fee.
 
 ### VS-22. Someone else's vesting account handed over to a vault
@@ -521,9 +535,9 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** `market/src/contract.rs:118`: the market counts the vault's whole balance, but only unlocked coins can be spent (`vault/src/lib.rs:57`)
 - **What happens:** The network lets people hand over their account to another address, together with GNK that is locked until a set date. If the account goes to a vault, the market treats this GNK as received and promises people their whole share at once. Payouts fail until that much has unlocked. Then the share arrives in full. For now, only six accounts on the network's list can be handed over, and the smallest holds 239,233 locked GNK.
 - **Numbers:** The largest recent reward, 57,000 GNK, if sold in full, arrives all at once after 103 epochs. A buyer has to wait until August 2029 only if at least 204,000 GNK has been sold from the vault; if the account is handed over a year from now, at least 118,000; two years from now, at least 38,000. For the unsold part, the miner always waits until August 2029, but also gets everything in that account.
-- **For the contract author:** Add an optional amount to `claim` and `withdraw_unsold`, so that people can take as much as is unlocked now. When the unsold part is withdrawn, the vault transfers everything promised to buyers to itself in the same payout; if there is not enough, the withdrawal is reverted. About 12 lines, +0.023 GNK per withdrawal of the unsold part; the fix does not change distribution. Built and tested: everyone got everything on time. Needs a new market: v4.0.0 does not have this, and there even a sale with no buyers yet stops.
-- **For users:** Do not add your own GNK to the vault: it will go to the miner. Wait, then press Claim: in such a slot, a distribution does not pay and switches delivery off.
-- **Our site:** First it claims from the other rewards. When only this one is left, it says that the share is safe, advises trying again after each unlock and asks you not to add GNK to the vault.
+- **For the contract author:** Done in v4.1.0, but not fully: `claim` and `withdraw_unsold` accept an optional amount, so the buyer can take what has already unlocked. When the unsold part is withdrawn, the vault transfers everything else it holds to itself in the same payout, not only what was promised to buyers. So if even one share is sold, the miner waits until everything unlocks; setting aside the debt to buyers would be enough. Tested on the mainnet bytecode. Distribution works as before: if a payout is larger than what has unlocked, it switches that buyer's delivery off, and delivery does not resume by itself. In an open slot the sale stops too, however many shares have been sold. The README says so about distribution and the sale. Markets up to and including v4.0.0 cannot be upgraded.
+- **For users:** Do not add your own GNK to the vault: it will go to the miner. On market v4.1, what has unlocked can be claimed in parts: `claim` with the `amount` field, no more than the vault's spendable balance. Whoever asks first is paid first; the others are paid later, but in full. On earlier markets, wait, then press Claim.
+- **Our site:** First it claims from the other rewards. When only this one is left, it says that the share is safe, advises trying again after each unlock and asks you not to add GNK to the vault. It cannot claim in parts, as v4.1 allows.
 
 ### VS-23. The last 120 blocks of an epoch: an extra epoch in the term
 
@@ -533,7 +547,7 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** `market/src/contract.rs:207`, `439`
 - **What happens:** An unlock arrives 120 blocks before the epoch number changes. During these 11 minutes, the market counts one epoch more than there are unlocks left.
 - **Numbers:** 0.06% of the price at a 10% discount, 0.56% at 50%.
-- **For the contract author:** The code does not need to change; the v4.0.0 README should mention the opposite case: if the reward arrives and the sale opens in these 11 minutes, the term is one epoch too short (section 8).
+- **For the contract author:** The code does not need to change. The v4.1.0 README also mentions the opposite case: if the reward arrives and the sale opens in these 11 minutes, the term is one epoch too short (section 8).
 - **For users:** Nothing to do.
 - **Our site:** During these 11 minutes, the site shows the price for a term one epoch shorter and sets it as the limit: if the epoch number changes, the purchase goes through; if it does not, the market returns the excess at once.
 
@@ -546,7 +560,7 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** `market/src/contract.rs:149`
 - **What happens:** Almost all of this payment reaches the vault at once, not split into unlocks; the rest comes in unlocks together with the reward. After the first sale, the market passes it to the buyers as an advance on their unlocks, and the miner gets it back by the end of the term.
 - **Numbers:** On a live reward, 0.058 GNK. Across the whole network, 972.9 of the 992.1 GNK for epoch 501 arrived at once.
-- **For the contract author:** No need to change anything: this follows from the README's general rule on late arrivals. In v4, this payment reduces what is on sale from the moment the sale opens, even before the first sale.
+- **For the contract author:** No need to change anything: this follows from the README's general rule on late arrivals. In v4 and v4.1, this payment reduces what is on sale from the moment the sale opens, even before the first sale.
 - **For users:** Nothing to do.
 - **Our site:** Nothing to do.
 
@@ -571,7 +585,7 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 - **Where:** `market/src/contract.rs:622` (`delivered`), `734` (`Routed`)
 - **What happens:** The record of a distribution also counts what did not arrive. The answer "the reward is routed" turns into "no" after five epochs. For a finished reward, the market quotes a price of 0, but you cannot buy it. The `full_price` field is the price of the whole slot, not of what is left. Six of the nine actions do not record the slot number, so the history of discounts cannot be rebuilt from the records.
 - **Numbers:** The record says 40 GNK, but 10 arrived.
-- **For the contract author:** Add the amount to the record of a failed delivery (not built), and the slot number to the others. The error for a finished reward is done in v4.0.0; its wording is worth correcting: it says that the reward has not arrived yet.
+- **For the contract author:** Done in v4.1.0: the record of a failed delivery includes the amount, and the others include the slot number. The error for a finished reward is done in v4.0.0; its wording is worth correcting: it still says that the reward has not arrived yet. Unchanged: the `routed` answer turns into "no" after five epochs; `delivered` still counts what did not arrive, but now that amount can be subtracted; `full_price` is the price of the whole slot, not of what is left.
 - **For users:** Bots should check balances, not records.
 - **Our site:** Closed. The site does not rely on these records: it asks the network for the recipient, finds payouts from the vault's outgoing transfers and does not offer a finished reward to buyers.
 
@@ -591,48 +605,53 @@ The numbers come from tests on the mainnet bytecode. Line numbers refer to commi
 
 ### In the code
 
-The author cannot upgrade the contract, so any fix means a new market. The fixes can be released together. Whatever was bought on the old market will arrive as usual. The author released some of them on 28 December: these are markets v3.0.0 and v4.0.0. Market v4 needs the rest too.
+The author cannot upgrade the contract, so any fix means a new market. The fixes can be released together. Whatever was bought on the old market will arrive as usual. The author has released almost all of them: markets v3.0.0 and v4.0.0 on 28 December, and v4.1.0 on 30 December. Only the fix for VS-04 is missing.
 
 | Finding | Fix | Lines | Gas | Tested |
 |---|---|---:|---|---|
-| VS-01, VS-02 | **done in v3.0.0, also in v4.0.0:** optional "minimum rate" and "minimum amount" fields in `Buy` | — | +0.00008 GNK | yes |
-| VS-03, VS-06 | **done in v4.0.0, but without the fix for VS-07:** rewards that arrive after the opening are credited to the miner, and the term no longer shifts | — | usually lower, by up to 0.0016 GNK | yes |
-| VS-07 | **not in v4.0.0, where it is needed more:** multiply the term in the price by `tracked` / (`tracked` + `extra` × term / 180) | 7 | not measured | yes, on the v4 code too |
-| VS-22 | an optional amount in `claim` and `withdraw_unsold`; when the unsold part is withdrawn, the vault sets aside everything promised to buyers in the same payout | ≈12 | +0.023 GNK per withdrawal of the unsold part | yes, except distribution: the fix does not change it |
-| VS-04 | count the end of the term from the reward's epoch; correct as long as the vault holds one reward | 1 | +0.00004 GNK | yes |
-| VS-12 | reject a purchase with a different address if the buyer already has shares in the slot | 6 | +0.00006 GNK | yes |
-| VS-17 | reject GNK attached to anything but a purchase; this does not stop a plain transfer to the market address | 3 | 0 | yes |
-| VS-18 | `deny_unknown_fields` on `ExecuteMsg`, `QueryMsg` and `InterfaceFee`; neither v3.0.0 nor v4.0.0 has it, and with the new fields it matters more | 3 | +0.0001 GNK | yes |
-| VS-19 | do not reject `claim` when there is nothing to pay | 1 | not measured | yes |
+| VS-01, VS-02 | **done in v3.0.0, also in v4.0.0 and v4.1.0:** optional "minimum rate" and "minimum amount" fields in `Buy` | — | +0.00008 GNK | yes |
+| VS-03, VS-06 | **done in v4.0.0:** rewards that arrive after the opening are credited to the miner and no longer make the term longer | — | usually lower, by up to 0.0016 GNK | yes |
+| VS-07 | **done in v4.1.0:** the term in the price is multiplied by `tracked` / (`tracked` + `extra` × term / 180) and rounded up | — | not measured | yes |
+| VS-22 | **done in v4.1.0:** an optional amount in `claim` and `withdraw_unsold`; when the unsold part is withdrawn, the vault sets aside everything else it holds in the same payout: what was promised to buyers and the rest of the miner's share | — | +0.023 GNK per withdrawal of the unsold part | yes, except distribution: the fix does not change it |
+| VS-04 | **left out on purpose, the README warns about it:** count the end of the term from the reward's epoch; correct as long as the vault holds one reward, but with a second one, as the author writes, VS-03 would be back | 1 | +0.00004 GNK | yes |
+| VS-12 | **done in v4.1.0:** a purchase with a different address is rejected if the buyer already has shares in the slot | — | +0.00006 GNK | yes |
+| VS-17 | **done in v4.1.0:** GNK attached to anything but a purchase is rejected; this does not stop a plain transfer to the market address | — | 0 | yes |
+| VS-18 | **done in v4.1.0:** `deny_unknown_fields` on `ExecuteMsg`, `QueryMsg` and `InterfaceFee` | — | +0.0001 GNK | yes |
+| VS-19 | **done in v4.1.0:** `claim` does not fail when there is nothing to pay | — | not measured | yes |
 | VS-26 | **done in v4.0.0:** `Quote` answers with an error when nothing is left in the slot | — | 0 | yes |
-| VS-26 | the amount in the record of a failed delivery, the slot number in the other records | 6 | up to +0.0001 GNK per call | except the amount |
+| VS-26 | **done in v4.1.0:** the amount in the record of a failed delivery, the slot number in the other records | — | up to +0.0001 GNK per call | yes |
 
-**The fix for VS-03 and VS-06 came out in v4.0.0 without the fix for VS-07.** The loss has therefore shifted to the miner, and it no longer takes a first sale: if one more reward of the same size arrives after the opening, what is left sells below the correct price, by up to 5.2% at a 10% discount and by up to 33% at 50%. With the fix for VS-07, the miner would lose less than 1% and 5%, and the buyer would overpay by less than 0.1% and 0.6%. These fixes do not help rewards that arrived before the opening: only "one vault, one reward" protects against that.
+**The fix for VS-03 and VS-06 came out in v4.0.0, but the one for VS-07 only in v4.1.0.** On market v4 the loss has therefore shifted to the miner, and it no longer takes a first sale: if one more reward of the same size arrives after the opening, what is left sells below the correct price, by up to 5.2% at a 10% discount and by up to 33% at 50%. On market v4.1 it is up to 0.6% and 3.3%, and with a late reward of any size, from 1/20 to 20 times the first, less than 1% and up to 5.2%. The buyer does not overpay. These fixes do not help rewards that arrived before the opening: only "one vault, one reward" protects against that.
 
-"Tested" means that the fix was built and passed the same tests that showed the weakness. The fixes missing from v4.0.0 were built on the v2 code; only the one for VS-07 was also built on the v4 code. The new code has not had a full review: it needs one before release.
+"Tested" means that the fix passed the same tests that showed the weakness. What was done in v4.1.0 was also checked on that market's bytecode, and the gas in those rows comes from our own builds of the same fixes. Market v4.1.0 has not had a full audit: it needs one.
 
 ### In the README
 
 This is free and does not need a new market.
 
-Of the ten inaccuracies in the README of market v2, the author has corrected five: one in v3.0.0 and four in v4.0.0. One more is partly corrected: the checksums are published in the v3.0.0 and v4.0.0 releases and in `artifacts-v2/checksums.txt`, but the README points to `artifacts/checksums.txt`, and there is no such file. Four remain: VS-10, VS-11, VS-20 and VS-22. The last two rows of the table are new inaccuracies. In two more places, the v4.0.0 README keeps the old condition that the slot must already have a buyer. Now, even without one, coins sent to the vault reduce what is on sale (VS-01), and a late reward stays off sale (VS-08).
+The author has corrected all ten inaccuracies in the README of market v2: one in v3.0.0, four in v4.0.0 and five in v4.1.0. The last two rows of the table are inaccuracies that appeared later; these were also corrected in v4.1.0.
 
 | Finding | What the README promises | What actually happens |
 |---|---|---|
 | VS-01 | "The price cannot rise unnoticed" | true, but the same money may buy less. **Corrected in v3.0.0** |
 | VS-01, VS-06, VS-24 | "Sending coins to a vault breaks nothing. The term, the discount and the total owed to buyers do not change" | the coins reduce what is on sale and sometimes shift the term too; some of them go to the buyers first. **Corrected in v4.0.0** |
-| VS-22 | "Late arrivals do not delay buyers", "payouts can only speed up", "Distribution cannot be blocked" | someone else's vesting account stops payouts to everyone in that slot |
-| VS-11 | "nobody, including the authors, can freeze or move anyone's funds" | almost true: the author can stop the creation of new slots, and a reward that already has a recipient assigned but no slot yet can be lost forever |
-| VS-10 | "For epochs that have not ended yet, the miner can point the reward back to their own address" | only for epochs that have not started yet |
+| VS-22 | "Late arrivals do not delay buyers", "payouts can only speed up", "Distribution cannot be blocked" | someone else's vesting account stops payouts to everyone in that slot. **Corrected in v4.1.0** |
+| VS-11 | "nobody, including the authors, can freeze or move anyone's funds" | almost true: the author can stop the creation of new slots, and a reward that already has a recipient assigned but no slot yet can be lost forever. **Corrected in v4.1.0** |
+| VS-10 | "For epochs that have not ended yet, the miner can point the reward back to their own address" | only for epochs that have not started yet. **Corrected in v4.1.0** |
 | VS-04 | a late opening makes the term "slightly short" | it makes the term longer, by exactly the delay. **Corrected in v4.0.0** |
 | VS-03, VS-06 | "a slot nobody touched for a long time is priced the same as one synced every epoch" | only if the vault holds one reward. **Corrected in v4.0.0** |
-| VS-20 | measure a distribution to 100 buyers, which sends "up to 200 transfers" | measured: 97–98 fit, and it is better to write 80; there are up to 100 transfers |
-| VS-21 | the code checksums are published in `artifacts/checksums.txt` | on 27 December 2026 there was no such file and there were no releases on GitHub; the checksums are in section 13. **Partly corrected** |
+| VS-20 | measure a distribution to 100 buyers, which sends "up to 200 transfers" | measured: 97–98 fit, and it is better to write 80; there are up to 100 transfers. **Corrected in v4.1.0** |
+| VS-21 | the code checksums are published in `artifacts/checksums.txt` | on 27 December 2026 there was no such file and there were no releases on GitHub; the checksums are in section 13. **Corrected in v4.1.0** |
 | VS-26 | "`Quote` answers only for what `Buy` would accept" | for a finished reward it answers "price 0, total 0.1 GNK". **Corrected in v4.0.0:** now it answers with an error |
-| VS-18 | "earlier markets reject the unknown fields" | **a new inaccuracy, since v3.0.0:** market v2 silently accepts such fields and does not enforce them. The README's advice itself is right: send them only to a market with the `buy_guards` flag |
-| VS-23 | "The stated term is never shorter than the real wait" | **a new inaccuracy, since v4.0.0:** it is one epoch shorter if the reward arrives and the sale opens in the last 120 blocks of an epoch. This is 0.06% of the price at a 10% discount and 0.56% at 50% |
+| VS-18 | "earlier markets reject the unknown fields" | **appeared in v3.0.0:** market v2 silently accepts such fields and does not enforce them. **Corrected in v4.1.0** |
+| VS-23 | "The stated term is never shorter than the real wait" | **appeared in v4.0.0:** it is one epoch shorter if the reward arrives and the sale opens in the last 120 blocks of an epoch. This is 0.06% of the price at a 10% discount and 0.56% at 50%. **Corrected in v4.1.0** |
 
-What the README still does not say after v4.0.0, but people need to know:
+The v4.1.0 README has two new inaccuracies, both minor:
+
+- the miner's loss from a late reward at a 50% discount is up to 5.2%, not "under 5%"; before v4.1, a late reward 20 times the size of the first took 9.5% at a 10% discount and 48.9% at 50%, not 5% and 33% (VS-07)
+- from a vault that has been given someone else's vesting account, the miner can withdraw the unsold part only once the vault's whole balance has unlocked, not as soon as what is owed to buyers has (VS-22)
+
+What the README did not say, but people need to know. In v4.1.0 it says all of this:
 
 - create the slot and assign the recipient in one transaction only (VS-09)
 - a new discount takes effect at once, and what is sold cannot be taken back (VS-05)
@@ -645,8 +664,8 @@ What the README still does not say after v4.0.0, but people need to know:
 
 ### For buyers
 
-- Before you sign, look at two lines in your wallet. The market address: v2 is `gonka19s9v…suhrwnj`, v3 is `gonka1ny6f…skm97na`, v4 is `gonka1ntmy…sw6r8zv`; a different address is a different market. `interface_fee` is the interface fee, which goes to the site: the market allows up to 2.9% (VS-21).
-- Buy on market v4 (or v3) through a site that sends both limits: what you sign must contain `min_rate_ppm` and `min_nominal`. Without them there is no protection (VS-01, VS-02). The author's site and ours send them.
+- Before you sign, look at two lines in your wallet. The market address: v2 is `gonka19s9v…suhrwnj`, v3 is `gonka1ny6f…skm97na`, v4 is `gonka1ntmy…sw6r8zv`, v4.1 is `gonka1ur79…nsztq4`; a different address is a different market. `interface_fee` is the interface fee, which goes to the site: the market allows up to 2.9% (VS-21).
+- Buy on market v4.1 (or v4 or v3) through a site that sends both limits: what you sign must contain `min_rate_ppm` and `min_nominal`. Without them there is no protection (VS-01, VS-02). The author's site (as of 1 January) and ours send them.
 - Check the term and the date of the last unlock on a site that takes the schedule from the network: ours does, and the author's does on markets v2 and v3. On those markets, do not trust the `remaining_epochs` field (VS-03).
 - After a purchase, compare what you got with what was promised (VS-01).
 - On other sites, do not sign a purchase in the last 20 minutes of an epoch (VS-02).
@@ -660,7 +679,7 @@ What the README still does not say after v4.0.0, but people need to know:
 
 - Create the slot and assign the recipient in one transaction (VS-09).
 - One reward, one vault (VS-03, VS-06, VS-07).
-- Open the sale on the day the reward arrives, once the vault holds the full amount (VS-04, VS-08). On market v4, nothing that arrives later can be sold through that slot, and what is left gets cheaper (VS-07).
+- Open the sale on the day the reward arrives, once the vault holds the full amount (VS-04, VS-08). On markets v4 and v4.1, nothing that arrives later can be sold through that slot, and what is left sells below the correct price: noticeably on v4, by less than 1% on v4.1 at a 10% discount (VS-07).
 - Check the discount once more before opening: what is sold cannot be taken back (VS-05).
 - Withdraw the unsold part yourself: distribution does not deliver it.
 - You can leave the market on any day: the rewards of epochs that have not started yet will go to your wallet again ("Disconnect the market" on our site). The reward of the epoch in progress will still arrive in the vault: you can leave the sale unopened and withdraw the unlocks yourself (VS-10).
@@ -668,14 +687,15 @@ What the README still does not say after v4.0.0, but people need to know:
 ### For those who build a site or a bot
 
 - Attach GNK only to a purchase (VS-17), and check field names against `msg.rs` letter by letter (VS-18).
-- There are three real markets: v2 is `gonka19s9v…suhrwnj`, code 129; v3 is `gonka1ny6f…skm97na`, code 130; v4 is `gonka1ntmy…sw6r8zv`, code 131. The code checksums are in section 13: trust the `buy_guards` and `fixed_term` flags (purchase limits and a fixed term) only together with them (VS-21).
-- On markets v3 and v4, send both new fields: `min_rate_ppm` exactly as `rate_ppm` in the `Quote` answer, and `min_nominal` as `nominal` with a margin of one unlock. An exact value rejects an honest purchase after any unlock. The same happens after coins arrive in the vault: on v3 if the slot has buyers, on v4 in any slot (VS-01, VS-02). Take the size of an unlock from the vault's schedule: with late rewards it is larger.
+- There are four real markets: v2 is `gonka19s9v…suhrwnj`, code 129; v3 is `gonka1ny6f…skm97na`, code 130; v4 is `gonka1ntmy…sw6r8zv`, code 131; v4.1 is `gonka1ur79…nsztq4`, code 132. The code checksums are in section 13: trust the `buy_guards` and `fixed_term` flags (purchase limits and a fixed term) only together with them (VS-21).
+- On markets v3, v4 and v4.1, send both new fields: `min_rate_ppm` exactly as `rate_ppm` in the `Quote` answer, and `min_nominal` as `nominal` with a margin of one unlock. An exact value rejects an honest purchase after any unlock. The same happens after coins arrive in the vault: on v3 if the slot has buyers, on v4 and v4.1 in any slot (VS-01, VS-02). Take the size of an unlock from the vault's schedule: with late rewards it is larger.
+- On market v4.1 (flags `fixed_recipient` and `partial_payouts`), do not send `recipient` with a repeat purchase: the market rejects a different address (VS-12). Send `amount` in `claim` and `withdraw_unsold` only if `partial_payouts` is there: earlier markets silently skip it and pay out everything (VS-18, VS-22). An empty `claim` goes through and costs the fee; the `amount` in the record says how much arrived (VS-19). After a late reward the price rises, and a purchase with the earlier `max_price` is rejected: ask for the price before every purchase (VS-07).
 - Set `max_price` to exactly the `total` from the `Quote` answer, with no margin: with a limit of 200 GNK, a buyer was charged 178.18 instead of 162.23 (VS-02). In the last 120 blocks of an epoch, calculate the price for a term one epoch shorter: otherwise the market rejects the purchase once the epoch number changes, and the fee is lost (VS-23).
 - On market v2, after signing, check the rate again; after the purchase, check the amount received (VS-01).
 - Give the transaction a time limit (`timeout_height`): an expired one costs nothing.
 - Look for a missing purchase both by its hash and by address and sequence number (`tx.acc_seq`), and ask the user to sign again only with the same sequence number (`sequence`). Otherwise the person buys twice: in a test, 328.55 GNK was spent instead of 164.27.
 - Distribute to at most 80 buyers at a time, preferably 40, and estimate gas with a margin (VS-20).
-- Take the term from the vault's schedule (VS-03), and amounts from balances, not from the market's records. Do not offer a finished reward: markets v2 and v3 quote a price of 0, and v4 returns an error (VS-26).
+- Take the term from the vault's schedule (VS-03), and amounts from balances, not from the market's records. Do not offer a finished reward: markets v2 and v3 quote a price of 0, and v4 and v4.1 return an error (VS-26).
 
 ## 10. What we tried without success
 
@@ -716,9 +736,10 @@ In v2 the author had 42 tests on a simplified model of the network. Of the 138 e
 - the real network software: the unlock schedule, fees, the gas limit, the epoch number changing 120 blocks after an unlock
 - two rewards from different epochs in one vault (VS-03, VS-06): the author added such tests in v4.0.0
 - a purchase before which the miner changes the vault and the discount (VS-01): the author added such tests in v3.0.0
-- vesting accounts and a network upgrade on the fly
+- vesting accounts (VS-22): the author added such a test in v4.1.0
+- a network upgrade on the fly
 
-In v4.0.0 the author already has 80 tests: 28 play out attacks from `THREAT_MODEL.md`, and three more run random histories. We ran them: all 80 pass, and they catch all three deliberate errors we put into the code.
+In v4.0.0 the author already has 80 tests: 28 play out attacks from `THREAT_MODEL.md`, and three more run random histories. We ran them: all 80 pass, and they catch all three deliberate errors we put into the code. In v4.1.0 there are 88 tests: they all pass too, and they catch four new deliberate errors, put into the fixes for VS-07, VS-12, VS-17 and VS-22.
 
 ## 12. What we did not check
 
@@ -731,18 +752,20 @@ In v4.0.0 the author already has 80 tests: 28 play out attacks from `THREAT_MODE
 - **Delivery to an exchange** that needs a memo, and to other networks.
 - **Market v3 as a whole.** Checked: our build of commit `1ec6986` matched code 130 byte for byte; on that bytecode, inside the network software v0.2.17, the new fields work, and a purchase without them behaves as on v2; of 185 tests, 175 earlier ones and 10 new, 182 passed, one was skipped and two failed as expected: they expected the market not to know these fields; on the v0.2.18 branch, 16 main tests were repeated. Not checked: we did not repeat the other audit tests, the exhaustive searches or the deliberate errors on v3.
 - **Market v4 as a whole.** Checked: our build of commit `51e064f` matched code 131 byte for byte; on that bytecode, inside the network software v0.2.17, a purchase with the new fields is rejected when the terms have changed, and an honest one goes through; late rewards did not make the buyer overpay in any of 3,940 cases; of 340 earlier tests, 281 passed, five were skipped and 54 failed: 39 expected the old rules, and for the other 15 the cause is not market v4; our four money models, rewritten for the new rules, agreed with the market; on the v0.2.18 branch, 16 main tests were repeated. Not checked: we did not repeat the other audit tests, the exhaustive searches, the attack list or the 504 deliberate errors on v4; of the fixes in section 8, we built only the one for VS-07 on v4; we did not try the new fields in real wallets or on mainnet: on 29 December neither v3 nor v4 had any slots.
+- **Market v4.1 as a whole.** Checked: our build of commit `2edcbe1` matched code 132 byte for byte; the fixes for VS-07, VS-12, VS-17, VS-18, VS-19, VS-22 and VS-26 and both purchase limits (VS-01, VS-02) were tested on the bytecode of v4 and v4.1, but the network around it was our own model, the stand-in node from the site's tests; on the same model we compared 27,255 prices of the unsold part after a late reward with the unlock schedule (the result is in section 8) and ran 7,000 random actions: there, prices, payouts and errors agreed with our calculation; inside the network software v0.2.17 we went through one whole life of a slot, from creation to withdrawal, with rejections by the purchase limits and an empty `claim`. Not checked: we did not repeat the audit tests, the exhaustive searches, the attack list or the 504 deliberate errors on v4.1; we did not try it with v0.2.18; on 1 January it had no slots.
 
 The re-check of "Access rights and addresses" is not finished: its conclusions are not included here, and the re-check of addresses covered part of the same ground.
 
 ## 13. How to check it yourself
 
-**The code on mainnet is the author's published code.** In the folder with the author's code, run `scripts/build.sh`: this is the author's official build, and it needs Docker and Rust. Commit `3e902a6` gives market v2, `1ec6986` (tag `v3.0.0`) gives market v3, and `51e064f` (tag `v4.0.0`) gives market v4. We built all three; the vault code is the same for all of them. The checksums must match:
+**The code on mainnet is the author's published code.** In the folder with the author's code, run `scripts/build.sh`: this is the author's official build, and it needs Docker and Rust. Commit `3e902a6` gives market v2, `1ec6986` (tag `v3.0.0`) gives market v3, `51e064f` (tag `v4.0.0`) gives market v4, and `2edcbe1` (tag `v4.1.0`) gives market v4.1. We built all four; the vault code is the same for all of them. The checksums must match:
 
 | File | sha256 |
 |---|---|
 | market v2, code 129 | `af10eb72ed787cc67870728ec13b4371a97364cae4ac9ecd4c05fbe590347865` |
 | market v3, code 130 | `29492f3d614011895e1fac7a4a7f8a21a0de1823156a541cf079442b87cb70fd` |
 | market v4, code 131 | `15ca23cd9f59090278d073de7f3ddc7a28c242834e730d74e18c184c50da2ada` |
+| market v4.1, code 132 | `1a2f43bd87880b6710df24def20e96a951bae54097079611f6a2a42f24cad4e0` |
 | vault, code 128 | `ed2628fac9d6ba77781a2afb9b81c38111bea1dee31b02ea021240bbf092ef7c` |
 
 **The author's fix for VS-01 and VS-02.** The author's own tests show it:
@@ -753,6 +776,6 @@ git checkout 1ec6986
 cargo test
 ```
 
-All 49 tests pass, 7 of them new, about the new fields. In `market/src/contract.rs`, remove the `slot.rate_ppm < min_rate_ppm` check, and one test fails; remove the `nominal < min_nominal` check, and two fail. On commit `51e064f`, 80 tests pass in the same way, including those that show the fix for VS-03.
+All 49 tests pass, 7 of them new, about the new fields. In `market/src/contract.rs`, remove the `slot.rate_ppm < min_rate_ppm` check, and one test fails; remove the `nominal < min_nominal` check, and two fail. On commit `51e064f`, 80 tests pass in the same way, including those that show the fix for VS-03; on `2edcbe1`, 88.
 
 The other tests are not here: most of them need both versions of the Gonka network software.

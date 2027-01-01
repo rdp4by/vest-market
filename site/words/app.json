@@ -49,5 +49,6 @@
   ". Команда действует {n} минуты": [". The command works for {n} minutes", "。命令 {n} 分钟内有效"],
   ". Команда действует {n} минут": [". The command works for {n} minutes", "。命令 {n} 分钟内有效"],
   ". Команда действует меньше минуты": [". The command works for less than a minute", "。命令有效时间不足 1 分钟"],
+  "Прошлая команда не прошла: {a}. {why}": ["The earlier command did not go through: {a}. {why}", "上一条命令未成功：{a}。{why}"],
   "Команда устарела, нажмите ещё раз": ["The command has expired, press again", "命令已过期，请再点一次"]
 }
